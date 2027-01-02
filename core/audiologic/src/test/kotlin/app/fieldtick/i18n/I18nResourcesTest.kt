@@ -196,6 +196,8 @@ class I18nResourcesTest {
 
         /** Keys whose Czech and Slovak text is rightly the same as the English one (units, codes, brand names). */
         val SAME_AS_ENGLISH = setOf(
+            // Proper names of community data sources (map layers sheet)
+            "ft_map_layer_zhava", "ft_map_layer_safecast", "ft_map_layer_bfs",
             // Units and pure formats
             "font_flex",
             "alarms_watchdog_realert_1m", "alarms_watchdog_realert_5m",

@@ -153,6 +153,9 @@ data class HistoricEpoch(
 
 /** The historic imagery catalogue and the pure rules on it. Adding a source is one more [HistoricEpoch] in [EPOCHS]. */
 object HistoricImagery {
+    /** The MapLibre zoom is fractional: a source with minZoom 12 draws from zoom 11.5 on. Shared with the layer status engine. */
+    const val ZOOM_TOLERANCE = 0.5
+
     /** Every epoch the app knows, oldest first (ties by id, so the order is stable). */
     val EPOCHS: List<HistoricEpoch> = sorted(HistoricSources.ALL.filter { it.enabled })
 
@@ -175,7 +178,7 @@ object HistoricImagery {
      * The MapLibre zoom is fractional; a source with minZoom 12 draws from zoom 11.5 on, which rounds to 12.
      */
     fun atZoom(available: List<HistoricEpoch>, zoom: Double?): List<HistoricEpoch> =
-        if (zoom == null) available else available.filter { zoom >= it.source.minZoom - 0.5 }
+        if (zoom == null) available else available.filter { zoom >= it.source.minZoom - ZOOM_TOLERANCE }
 
     /**
      * The epoch to draw: the user's choice when it is available in the view, otherwise the available epoch nearest in time

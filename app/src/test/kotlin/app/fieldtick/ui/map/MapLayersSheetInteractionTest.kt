@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The "Map layers" window on the Map tab: a non-modal pull-down sheet (shared PullDownSheet) that
  * closes on a pull-down of its handle, on a tap on the map away from it, and on the Layers button
- * itself — without blocking the map underneath. (The Layers button is the Prospecting layers button now; Base map has its own.)
+ * itself — without blocking the map underneath. (The one Layers button opens the sheet.)
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -69,11 +69,11 @@ class MapLayersSheetInteractionTest {
     fun layersButtonOpensTheSheetAndTogglesItClosed() {
         showMapContent(layersOpen = false)
         compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Prospecting layers", substring = true).assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Map layers", substring = true).assertIsEnabled().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("ft_map_sheet").assertExists()
         // The button stays enabled while open and closes the sheet on the next tap.
-        compose.onNodeWithContentDescription("Prospecting layers", substring = true).assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Map layers", substring = true).assertIsEnabled().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
     }

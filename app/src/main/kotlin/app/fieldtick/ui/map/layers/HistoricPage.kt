@@ -124,36 +124,31 @@ internal fun HistoricMapControl(controls: HistoricControls, modifier: Modifier =
     )
 }
 
-/** The "Historic imagery" section of the Base map page: switch, timeline of the epochs in view, what is shown, and the opacity. */
+/**
+ * The block under the Background thumbnails while Historic is the chosen background: timeline of the epochs in view, what is
+ * shown, current roads on top, and the opacity. (Choosing or leaving Historic is the background choice itself.)
+ */
 @Composable
-internal fun HistoricSection(controls: HistoricControls) {
-    FtSectionHeader(
-        stringResource(R.string.ft_hist_title),
-        padding = androidx.compose.foundation.layout.PaddingValues(start = FtSpacing.xl - FtSpacing.xs, end = FtSpacing.xl - FtSpacing.xs, top = FtSpacing.m, bottom = FtSpacing.xs),
-    )
-    LayerSwitch(Icons.Rounded.History, stringResource(R.string.ft_hist_title), stringResource(R.string.ft_hist_description), controls.enabled) { controls.onEnabled(it) }
-    if (!controls.enabled) return
+internal fun HistoricBackgroundBlock(controls: HistoricControls) {
     val effective = controls.effective
     val zoomHint = controls.zoomInYear?.let { stringResource(R.string.ft_hist_zoom_hint, it) }
     if (effective == null) {
-        FtEmptyHint(zoomHint ?: stringResource(R.string.ft_hist_empty), Modifier.padding(start = 58.dp), if (zoomHint != null) Icons.Rounded.ZoomIn else Icons.Rounded.Inbox)
+        FtEmptyHint(zoomHint ?: stringResource(R.string.ft_hist_empty), Modifier.padding(start = 20.dp, top = FtSpacing.s), if (zoomHint != null) Icons.Rounded.ZoomIn else Icons.Rounded.Inbox)
         return
     }
-    zoomHint?.let { FtEmptyHint(it, Modifier.padding(start = 58.dp), Icons.Rounded.ZoomIn) }
+    zoomHint?.let { FtEmptyHint(it, Modifier.padding(start = 20.dp, top = FtSpacing.s), Icons.Rounded.ZoomIn) }
     val language = historicLanguage()
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = FtSpacing.s), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(FtSpacing.xs)) {
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = FtSpacing.s, bottom = FtSpacing.s), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(FtSpacing.xs)) {
         HistoricTimeline(controls, compact = false)
         if (controls.fellBack) {
             Text(
                 stringResource(R.string.ft_hist_fallback, effective.yearLabelIn(language)),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 54.dp),
             )
         }
         Text(
             effective.attribution.resolve(language),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 54.dp),
         )
     }
     LayerSwitch(Icons.Rounded.Route, stringResource(R.string.ft_hist_roads), null, controls.roadsOnTop) { controls.onRoadsOnTop(it) }

@@ -4,10 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -21,11 +25,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import app.fieldtick.designsystem.FieldTickPalettes
 import app.fieldtick.designsystem.FieldTickTheme
+import app.fieldtick.geo.GeoBounds
+import app.fieldtick.geo.GeoPoint
 import app.fieldtick.map.MapFind
+import app.fieldtick.map.MapViewport
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.MapConfig
@@ -41,7 +49,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The two pages of the layers window, the buttons that open them, the quick chips and the LiDAR opacity slider. */
+/** The layers window (map styles and Advanced), the button that opens it, the quick chips, the legend and the LiDAR opacity slider. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -53,24 +61,31 @@ class MapLayersSheetPagesTest {
         settings = AppSettings(display = DisplayConfig(dynamicColor = false)),
     )
 
+    /** A map surface that reports one camera position, as the real map does after its first frame (null = none yet). */
+    private fun surface(view: MapViewport?): @Composable (app.fieldtick.ui.map.MapSurfaceParams, Modifier) -> Unit = { p, m ->
+        Box(m.fillMaxSize().clickable { })
+        LaunchedEffect(Unit) { view?.let(p.onViewportChange) }
+    }
+
     private fun show(
         state: MapUiState = MapUiState(),
         layersOpen: Boolean = false,
-        page: LayersPage = LayersPage.PROSPECTING,
+        screen: LayersScreen = LayersScreen.STYLES,
         prefs: MapLayerPrefs = MapLayerPrefs(),
         onPrefs: ((MapLayerPrefs) -> MapLayerPrefs) -> Unit = {},
         onStyle: (MapStyle) -> Unit = {},
         dark: Boolean = false,
+        view: MapViewport? = null,
     ) {
         compose.setContent {
             FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = dark, colorScheme = if (dark) FieldTickPalettes.dark else FieldTickPalettes.light) {
                 CompositionLocalProvider(
                     LocalInspectionMode provides true,
-                    LocalMapSurface provides { _, m -> Box(m.fillMaxSize().clickable { }) },
+                    LocalMapSurface provides surface(view),
                 ) {
                     MapContent(
                         state = state, onFindClick = {}, onLongPress = {}, onViewport = {}, onCloseFocus = {}, onOpenOfflineMaps = {},
-                        layersOpen = layersOpen, layersPage = page, layerPrefs = prefs, onLayerPrefs = onPrefs, onBaseMapStyle = onStyle,
+                        layersOpen = layersOpen, layersScreen = screen, layerPrefs = prefs, onLayerPrefs = onPrefs, onBaseMapStyle = onStyle,
                     )
                 }
             }
@@ -78,42 +93,161 @@ class MapLayersSheetPagesTest {
         compose.mainClock.advanceTimeBy(1_000)
     }
 
-    // ---- the buttons and the page switch
+    private fun viewport(lat: Double, lon: Double, zoom: Double = 13.0) =
+        MapViewport(GeoBounds(lat - 0.05, lon - 0.08, lat + 0.05, lon + 0.08), zoom, GeoPoint(lat, lon), 0.0)
 
-    @Test fun `Prospecting button opens the Prospecting page and Base map button the Base map page`() {
+    private val prague = viewport(50.08, 14.42)
+    private val vienna = viewport(48.21, 16.37)
+
+    // ---- the button and the two screens
+
+    @Test fun `the layers button opens the styles screen and says what is on`() {
         show()
-        compose.onNodeWithContentDescription("Base map, Topo selected").performClick()
+        // Track, survey heat and finds are on by default.
+        compose.onNodeWithContentDescription("Map layers: Topo background, 3 overlays on").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Map type").assertIsDisplayed()
-        // The footer sits below the Historic imagery section now: scroll the sheet to it.
-        compose.onNodeWithContentDescription("Map not loading? Report it").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun `the page switch hops between Base map and Prospecting`() {
-        show(layersOpen = true)
-        compose.onNodeWithText("My data").assertIsDisplayed()
-        compose.onNodeWithText("Base map").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Map type").assertIsDisplayed()
-        compose.onNodeWithText("Prospecting").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("My data").assertIsDisplayed()
-    }
-
-    @Test fun `the Prospecting button while the Base map page is open switches page instead of closing`() {
-        show(layersOpen = true, page = LayersPage.BASE_MAP)
-        compose.onNodeWithText("Map type").assertIsDisplayed()
-        // The button reads "Prospecting layers, N on" while overlays are on.
-        compose.onNodeWithContentDescription("Prospecting layers", substring = true).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("My data").assertIsDisplayed()
+        compose.onNodeWithText("Map style").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Field", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Save current style").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Advanced: all layers").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ft_map_sheet").assertExists()
     }
 
-    // ---- Base map page
+    @Test fun `the button closes an open sheet`() {
+        show(layersOpen = true)
+        compose.onNodeWithText("Map style").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Map layers", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Map style").assertDoesNotExist()
+    }
 
-    @Test fun `report link is always at the bottom of the Base map page even with nothing failing`() {
-        show(layersOpen = true, page = LayersPage.BASE_MAP)
+    @Test fun `Advanced opens from the styles screen and the back button returns`() {
+        show(layersOpen = true)
+        compose.onNodeWithText("Advanced: all layers").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Topo").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back to map styles").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Map style").assertIsDisplayed()
+    }
+
+    @Test fun `the header says the style with its overlays and how many do not show here`() {
+        // Cadastre is on at zoom 13, but it only draws from zoom 16.
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = MapLayerPrefs(cadastre = true), view = prague)
+        compose.onNodeWithText("Topo + 4 overlays", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("1 not showing here", substring = true).assertIsDisplayed()
+    }
+
+    // ---- styles screen
+
+    @Test fun `the style that matches the map is highlighted and a card applies its style`() {
+        var changed: MapLayerPrefs? = null
+        show(layersOpen = true, onPrefs = { f -> changed = f(MapLayerPrefs()) })
+        // Defaults (topo, track, heat, finds) are exactly the Field style.
+        compose.onNodeWithContentDescription("Field", substring = true).assertIsSelected()
+        compose.onNodeWithContentDescription("Terrain", substring = true).performClick()
+        compose.waitForIdle()
+        assertThat(changed!!.activeStyle).isEqualTo("terrain")
+        assertThat(changed!!.lidar).isTrue()
+        assertThat(changed!!.track).isFalse()
+    }
+
+    @Test fun `after a change the active card counts the changes and offers reset and save`() {
+        show(layersOpen = true, prefs = MapLayerPrefs(activeStyle = "field", lidar = true, geology = true))
+        // The badge on the card and the header both say how far the map moved from the style; neither repeats the style name.
+        compose.onAllNodesWithText("+2 changes").assertCountEquals(2)
+        compose.onNodeWithText("Field + 2 changes").assertDoesNotExist()
+        compose.onNodeWithText("Restore style").assertIsDisplayed()
+        compose.onNodeWithText("Save as my style").assertIsDisplayed()
+    }
+
+    @Test fun `reset applies the active style again`() {
+        var changed: MapLayerPrefs? = null
+        val before = MapLayerPrefs(activeStyle = "field", lidar = true)
+        show(layersOpen = true, prefs = before, onPrefs = { f -> changed = f(before) })
+        compose.onNodeWithText("Restore style").performClick()
+        compose.waitForIdle()
+        assertThat(changed!!.lidar).isFalse()
+        assertThat(changed!!.activeStyle).isEqualTo("field")
+    }
+
+    @Test fun `the Save current card is offered while there is room for more own styles`() {
+        show(layersOpen = true)
+        compose.onNodeWithText("Save current style").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun limitStyles() = app.fieldtick.map.layers.LayerStyles.encode(
+        (1..app.fieldtick.map.layers.LayerStyles.MAX_USER_STYLES).map { app.fieldtick.map.layers.LayerStyle("u$it", app.fieldtick.map.layers.LayerId.BG_TOPO, emptySet(), "Mine $it") },
+    )
+
+    @Test fun `the Save current card is an action button, not a radio option`() {
+        show(layersOpen = true)
+        compose.onNodeWithText("Save current style").performScrollTo()
+            .assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))
+            .assert(androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected))
+    }
+
+    @Test fun `style cards are named with their background, layer count and selected state`() {
+        show(layersOpen = true)
+        compose.onNodeWithContentDescription("Field, Topo background, 3 layers").assertIsSelected()
+        compose.onNodeWithContentDescription("Prospecting, Topo background, 6 layers").assertIsNotSelected()
+    }
+
+    @Test fun `at the limit of own styles Save current is still offered and can only overwrite`() {
+        var changed: MapLayerPrefs? = null
+        val before = MapLayerPrefs(userStyles = limitStyles(), lidar = true)
+        show(layersOpen = true, prefs = before, onPrefs = { f -> changed = f(before) })
+        compose.onNodeWithContentDescription("Mine 6", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Save current style").performScrollTo()
+        compose.onNodeWithText("Save current style").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("New style").assertDoesNotExist()
+        compose.onNodeWithText("Overwrite “Mine 1”").assertExists()
+        compose.onNodeWithText("Overwrite “Mine 3”").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        val styles = app.fieldtick.map.layers.LayerStyles.decode(changed!!.userStyles)
+        assertThat(styles).hasSize(app.fieldtick.map.layers.LayerStyles.MAX_USER_STYLES)
+        assertThat(styles.first { it.id == "u3" }.layers).contains(app.fieldtick.map.layers.LayerId.LIDAR)
+        assertThat(styles.first { it.id == "u3" }.name).isEqualTo("Mine 3")
+        assertThat(changed!!.activeStyle).isEqualTo("u3")
+    }
+
+    @Test fun `Czech only layers hidden abroad come with a hint that they stay on`() {
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = MapLayerPrefs(cadastre = true), view = vienna)
+        compose.onNodeWithText("Some layers only cover Czechia", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cadastral parcels").assertDoesNotExist()
+    }
+
+    @Test fun `a user style shows its card with rename and delete`() {
+        val mine = app.fieldtick.map.layers.LayerStyles.encode(listOf(app.fieldtick.map.layers.LayerStyle("u1", app.fieldtick.map.layers.LayerId.BG_SATELLITE, setOf(app.fieldtick.map.layers.LayerId.LIDAR), "Forest walk")))
+        var changed: MapLayerPrefs? = null
+        val before = MapLayerPrefs(userStyles = mine, activeStyle = "u1", lidar = true)
+        show(layersOpen = true, prefs = before, onPrefs = { f -> changed = f(before) })
+        compose.onNodeWithContentDescription("Forest walk", substring = true).performScrollTo()
+        compose.onNodeWithText("Rename").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Delete").performScrollTo()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Delete").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Delete “Forest walk”?").assertExists()
+        compose.onAllNodesWithText("Delete").onLast().performClick()
+        compose.mainClock.advanceTimeBy(500)
+        assertThat(changed!!.userStyles).isEmpty()
+        assertThat(changed!!.activeStyle).isEmpty()
+    }
+
+    @Test fun `right now lists the overlays and names the ones that show nothing`() {
+        show(layersOpen = true, prefs = MapLayerPrefs(cadastre = true), view = prague)
+        compose.onNodeWithText("Overlays").assertIsDisplayed()
+        compose.onNodeWithText("4 on").assertIsDisplayed()
+        compose.onNodeWithText("Cadastral parcels – Zoom in to see it (from zoom 16)").assertIsDisplayed()
+    }
+
+    // ---- advanced screen: background
+
+    @Test fun `report link and map data are at the bottom of every screen even with nothing failing`() {
+        show(layersOpen = true, screen = LayersScreen.ADVANCED)
         compose.onNodeWithContentDescription("Map not loading? Report it").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Map data & licences").assertIsDisplayed()
         compose.onNodeWithTag(app.fieldtick.feedback.REPORT_BADGE_TAG, useUnmergedTree = true).assertDoesNotExist()
@@ -146,85 +280,114 @@ class MapLayersSheetPagesTest {
         var written: MapStyle? = null
         show(
             state = MapUiState(settings = AppSettings(map = MapConfig(style = MapStyle.TOPO), display = DisplayConfig(dynamicColor = false))),
-            layersOpen = true, page = LayersPage.BASE_MAP, onStyle = { written = it },
+            layersOpen = true, screen = LayersScreen.ADVANCED, onStyle = { written = it },
         )
         compose.onNodeWithContentDescription("Topo").assertIsSelected()
         compose.onNodeWithContentDescription("Satellite").performClick()
         assertThat(written).isEqualTo(MapStyle.SATELLITE)
     }
 
+    @Test fun `Historic is a background tile in Czechia and choosing it switches historic imagery on`() {
+        var changed: MapLayerPrefs? = null
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, onPrefs = { f -> changed = f(MapLayerPrefs(tourist = true)) }, view = prague)
+        compose.onNodeWithContentDescription("Historic").performClick()
+        compose.waitForIdle()
+        assertThat(changed!!.historic).isTrue()
+        assertThat(changed!!.tourist).isFalse()
+    }
+
+    @Test fun `the historic background shows its timeline and opacity`() {
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = MapLayerPrefs(historic = true), view = prague)
+        compose.onNodeWithContentDescription("Historic").assertIsSelected()
+        compose.onNodeWithText("Show current roads and labels").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun `an old Satellite style shows the Satellite tile selected`() {
         show(
             state = MapUiState(settings = AppSettings(map = MapConfig(style = MapStyle.SATELLITE), display = DisplayConfig(dynamicColor = false))),
-            layersOpen = true, page = LayersPage.BASE_MAP,
+            layersOpen = true, screen = LayersScreen.ADVANCED,
         )
         compose.onNodeWithContentDescription("Satellite").assertIsSelected()
         compose.onNodeWithText("National orthophotos where available, Sentinel-2 elsewhere").assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = "cs-w411dp-h891dp-xxhdpi")
-    fun `czech page names`() {
-        show(layersOpen = true, page = LayersPage.BASE_MAP)
-        compose.onNodeWithText("Typ mapy").assertIsDisplayed()
+    fun `czech names`() {
+        show(layersOpen = true)
+        compose.onNodeWithText("Styl mapy").assertIsDisplayed()
+        compose.onNodeWithText("Pokročilé: všechny vrstvy").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Mapa se nenačítá? Nahlaste to").performScrollTo().assertIsDisplayed()
     }
 
-    // ---- Prospecting page
+    // ---- advanced screen: purpose groups and coverage
+
+    @Test fun `purpose groups count what is on and a collapsed one hides its rows`() {
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = MapLayerPrefs(sections = mapOf("mydata" to false)), view = prague)
+        compose.onNodeWithText("Terrain").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Geology & radiation").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nature & land").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("My data").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Track").assertDoesNotExist()
+        compose.onNodeWithText("3 of 5 on").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `tapping a group header asks to collapse it`() {
+        var changed: MapLayerPrefs? = null
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, onPrefs = { f -> changed = f(MapLayerPrefs()) })
+        compose.onNodeWithText("Track").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("My data").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertThat(changed!!.sectionOpen("mydata", true)).isFalse()
+    }
+
+    @Test fun `czech only layers are listed in Czechia and gone abroad`() {
+        val open = MapLayerPrefs(sections = mapOf("nature" to true))
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = open, view = prague)
+        compose.onNodeWithText("Nature & land").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cadastral parcels").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Protected areas").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `abroad the czech layers and the group are hidden, even when on`() {
+        val on = MapLayerPrefs(cadastre = true, protectedAreas = true, contours = true, sections = mapOf("nature" to true))
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = on, view = vienna)
+        compose.onNodeWithText("Nature & land").assertDoesNotExist()
+        compose.onNodeWithText("Cadastral parcels").assertDoesNotExist()
+        compose.onNodeWithText("Contour lines").assertDoesNotExist()
+        // Their switches stay on in the prefs (nothing is written), and they are not counted or reported as not showing.
+        compose.onNodeWithText("Topo + 3 overlays", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("not showing here", substring = true).assertDoesNotExist()
+        // The Historic background is not offered abroad either.
+        compose.onNodeWithContentDescription("Historic").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Topo").assertIsDisplayed()
+    }
 
     @Test fun `own data rows switch layers and the sheet stays open`() {
-        show(layersOpen = true)
-        compose.onNodeWithText("Track").assertIsOn()
+        show(layersOpen = true, screen = LayersScreen.ADVANCED)
+        compose.onNodeWithText("Track").performScrollTo().assertIsOn()
         compose.onNodeWithText("Track").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Track").assertIsDisplayed()
     }
 
-    @Test fun `the group section appears only during an outing and tapping a section header asks to collapse it`() {
-        var changed: MapLayerPrefs? = null
-        show(layersOpen = true, onPrefs = { f -> changed = f(MapLayerPrefs()) })
+    @Test fun `the group section appears only during an outing`() {
+        show(layersOpen = true, screen = LayersScreen.ADVANCED)
         compose.onNodeWithText("Group").assertDoesNotExist()
-        compose.onNodeWithText("Track").assertIsDisplayed()
-        compose.onNodeWithText("My data").performClick()
-        compose.waitForIdle()
-        assertThat(changed!!.sectionOpen(ProspectingSections.MY_DATA, true)).isFalse()
     }
 
-    @Test fun `the cadastre and contour overlays are off by default and each has its own switch under Prospecting`() {
-        var changed: MapLayerPrefs? = null
-        val open = MapLayerPrefs(sections = mapOf(ProspectingSections.CADASTRE to true, ProspectingSections.CONTOURS to true))
-        show(layersOpen = true, prefs = open, onPrefs = { f -> changed = f(open) })
-        // Header and switch row carry the same title while the section is open.
-        compose.onAllNodesWithText("Cadastral parcels").assertCountEquals(2)
-        compose.onAllNodesWithText("Contour lines").assertCountEquals(2)
-        compose.onAllNodesWithText("Cadastral parcels").onLast().performScrollTo().performClick()
-        compose.waitForIdle()
-        assertThat(changed!!.cadastre).isTrue()
-        assertThat(changed!!.contours).isFalse()
-        changed = null
-        compose.onAllNodesWithText("Contour lines").onLast().performScrollTo().performClick()
-        compose.waitForIdle()
-        assertThat(changed!!.contours).isTrue()
-        assertThat(changed!!.cadastre).isFalse()
-    }
-
-    @Test fun `the cadastre section stays collapsed while the overlay is off`() {
-        show(layersOpen = true)
-        compose.onAllNodesWithText("Cadastral parcels").assertCountEquals(1)
-        compose.onAllNodesWithText("Contour lines").assertCountEquals(1)
-        compose.onNodeWithText("Cadastral parcels").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun `a collapsed section hides its rows`() {
-        show(layersOpen = true, prefs = MapLayerPrefs(sections = mapOf(ProspectingSections.MY_DATA to false)))
-        compose.onNodeWithText("My data").assertIsDisplayed()
-        compose.onNodeWithText("Track").assertDoesNotExist()
+    @Test fun `every old control is reachable in Advanced`() {
+        val all = MapLayerPrefs(sections = mapOf("terrain" to true, "geology" to true, "nature" to true, "community" to true, "mydata" to true))
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = all, view = prague)
+        for (name in listOf("Terrain relief", "LiDAR terrain", "Geology", "Protected areas", "Cadastral parcels", "Contour lines", "Track", "My finds", "Survey heat", "Survey history heat map", "Imported", "Offline maps", "Show quick switches")) {
+            compose.onNodeWithText(name, substring = false).performScrollTo().assertIsDisplayed()
+        }
     }
 
     @Test fun `pinning a layer asks the prefs and unpinned rows say so`() {
         var changed: MapLayerPrefs? = null
-        show(layersOpen = true, prefs = MapLayerPrefs(pinned = emptyList()), onPrefs = { f -> changed = f(MapLayerPrefs(pinned = emptyList())) })
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = MapLayerPrefs(pinned = emptyList()), onPrefs = { f -> changed = f(MapLayerPrefs(pinned = emptyList())) })
         compose.onNodeWithContentDescription("Pin Track to the map").performScrollTo().performClick()
-        assertThat(changed!!.pinned).containsExactly(ProspectingLayer.TRACK)
+        assertThat(changed!!.pinned).containsExactly(app.fieldtick.map.layers.LayerId.TRACK)
     }
 
     // ---- quick chips

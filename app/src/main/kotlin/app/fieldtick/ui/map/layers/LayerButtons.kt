@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,81 +31,44 @@ import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.map.ui.MapControlMetrics
 import app.fieldtick.map.ui.MapMotion
 
-/** What the two layer buttons show (the Map tab's top bar and control column read this). */
+/** What the layers button shows (the Map tab's top bar and control column read this). */
 internal class LayerButtons(
     val sheet: LayersSheetState,
+    /** Overlays that are on and not hidden by coverage: the same number the sheet header and the legend use. */
     val activeCount: Int,
-    val baseTile: BaseMapTile,
-    /** An enabled base-map layer is failing (the Base map button gets a small dot and says so). */
-    val baseError: Boolean,
-    /** Landscape / short screens: Base map sits in the top pill instead of the control column. */
-    val baseInPill: Boolean,
-    val onPress: (LayersPage) -> Unit,
+    val background: BaseMapTile,
+    /** An enabled background layer is failing (the button gets a small dot and says so). */
+    val error: Boolean,
+    val onPress: () -> Unit,
 )
 
 @Composable
-private fun baseDescription(tile: BaseMapTile, error: Boolean): String {
-    val d = stringResource(R.string.ft_map_base_button_desc, tile.title())
-    return if (error) stringResource(R.string.ft_map_base_button_error, d) else d
+private fun layersDescription(buttons: LayerButtons): String {
+    val d = pluralStringResource(R.plurals.ft_map_layers_button_desc, buttons.activeCount, buttons.background.title(), buttons.activeCount)
+    return if (buttons.error) stringResource(R.string.ft_map_layers_button_error, d) else d
 }
 
-/** The Prospecting layers button: filled while its page is open, with the number of overlays that are on as a badge. */
+/** The layers button in the top pill (landscape): filled while the sheet is open, the number of overlays that are on as a badge. */
 @Composable
-internal fun ProspectingButton(buttons: LayerButtons, size: androidx.compose.ui.unit.Dp) {
-    val open = buttons.sheet.open && buttons.sheet.page == LayersPage.PROSPECTING
+internal fun LayersPillButton(buttons: LayerButtons, size: androidx.compose.ui.unit.Dp) {
+    val open = buttons.sheet.open
     val offColors = IconButtonDefaults.iconButtonColors()
     val onColors = IconButtonDefaults.filledIconButtonColors()
     val motion = tween<Color>(MapMotion.StateChangeMs, easing = MapMotion.EmphasizedEasing)
-    val container by animateColorAsState(if (open) onColors.containerColor else offColors.containerColor, motion, label = "prospectingContainer")
-    val content by animateColorAsState(if (open) onColors.contentColor else offColors.contentColor, motion, label = "prospectingContent")
-    val description = if (buttons.activeCount > 0) stringResource(R.string.ft_map_prospecting_button_on, buttons.activeCount) else stringResource(R.string.ft_map_prospecting_title)
+    val container by animateColorAsState(if (open) onColors.containerColor else offColors.containerColor, motion, label = "layersContainer")
+    val content by animateColorAsState(if (open) onColors.contentColor else offColors.contentColor, motion, label = "layersContent")
     IconButton(
-        onClick = { buttons.onPress(LayersPage.PROSPECTING) },
+        onClick = buttons.onPress,
         modifier = Modifier.size(size),
         colors = IconButtonDefaults.iconButtonColors(containerColor = container, contentColor = content),
     ) {
-        BadgedBox(badge = { if (buttons.activeCount > 0) FtBadge { Text(buttons.activeCount.toString()) } }) {
-            Icon(Icons.Rounded.Tune, contentDescription = description)
+        BadgedBox(badge = { LayersBadge(buttons) }) {
+            Icon(Icons.Rounded.Layers, contentDescription = layersDescription(buttons))
         }
     }
 }
 
-/** Base map inside the top pill (landscape). */
 @Composable
-internal fun BaseMapPillButton(buttons: LayerButtons, size: androidx.compose.ui.unit.Dp) {
-    val open = buttons.sheet.open && buttons.sheet.page == LayersPage.BASE_MAP
-    val offColors = IconButtonDefaults.iconButtonColors()
-    val onColors = IconButtonDefaults.filledIconButtonColors()
-    val motion = tween<Color>(MapMotion.StateChangeMs, easing = MapMotion.EmphasizedEasing)
-    val container by animateColorAsState(if (open) onColors.containerColor else offColors.containerColor, motion, label = "baseContainer")
-    val content by animateColorAsState(if (open) onColors.contentColor else offColors.contentColor, motion, label = "baseContent")
-    IconButton(
-        onClick = { buttons.onPress(LayersPage.BASE_MAP) },
-        modifier = Modifier.size(size),
-        colors = IconButtonDefaults.iconButtonColors(containerColor = container, contentColor = content),
-    ) {
-        BadgedBox(badge = { if (buttons.baseError) FtBadge() }) {
-            Icon(Icons.Rounded.Layers, contentDescription = baseDescription(buttons.baseTile, buttons.baseError))
-        }
-    }
-}
-
-/** Base map in the control column (where map apps teach people to look for the map type), same look as the compass. */
-@Composable
-internal fun BaseMapFab(buttons: LayerButtons, modifier: Modifier = Modifier) {
-    val m = MapControlMetrics.of(LocalGloveMode.current)
-    val description = baseDescription(buttons.baseTile, buttons.baseError)
-    Surface(
-        onClick = { buttons.onPress(LayersPage.BASE_MAP) },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 4.dp,
-        modifier = modifier.size(m.button).semantics { contentDescription = description },
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            BadgedBox(badge = { if (buttons.baseError) FtBadge() }) {
-                Icon(Icons.Rounded.Layers, null, Modifier.size(m.icon), tint = MaterialTheme.colorScheme.onSurface)
-            }
-        }
-    }
+private fun LayersBadge(buttons: LayerButtons) {
+    if (buttons.activeCount > 0) FtBadge { Text(buttons.activeCount.toString()) } else if (buttons.error) FtBadge()
 }

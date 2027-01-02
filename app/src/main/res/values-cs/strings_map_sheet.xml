@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Map tab: Base map and Prospecting layers sheet, quick chips, legend (docs/design/MAP_LAYERS_UX.md). -->
+<!-- Map tab: quick chips, legend and shared sheet strings (docs/design/MAP_LAYERS_UX.md). -->
 <resources>
-    <string name="ft_map_prospecting_title">Prospekční vrstvy</string>
-    <string name="ft_map_page_base">Podklad</string>
-    <string name="ft_map_page_prospecting">Prospekce</string>
-    <string name="ft_map_pages_label">Stránka vrstev</string>
-    <string name="ft_map_base_button_desc">Podkladová mapa, vybráno: %1$s</string>
-    <string name="ft_map_base_button_error">%1$s. Některá vrstva se nenačítá.</string>
-    <string name="ft_map_prospecting_button_on">Prospekční vrstvy, zapnutých překryvů na mapě: %1$d</string>
-    <string name="ft_map_section_map_type">Typ mapy</string>
     <string name="ft_map_tile_topo">Topografická</string>
     <string name="ft_map_tile_standard">Standardní</string>
     <string name="ft_map_tile_satellite">Satelitní</string>

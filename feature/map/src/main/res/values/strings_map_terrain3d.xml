@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tilted 3D view: map buttons and the Base map page block. -->
+<!-- Tilted 3D view: map buttons and the layers sheet block. -->
 <resources>
     <string name="mp_t3d_title">Tilted 3D view</string>
     <string name="mp_t3d_status_off">Tilts the map and shades the relief</string>

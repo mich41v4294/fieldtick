@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map tab: map styles (presets) and the Advanced "all layers" screen (docs/design/MAP_LAYERS_UX.md). -->
+<resources>
+    <string name="ft_map_styles_title">Map style</string>
+    <string name="ft_map_advanced_title">Advanced: all layers</string>
+    <string name="ft_map_advanced_summary">Every layer by purpose, with opacity and filters</string>
+    <string name="ft_map_advanced_back">Back to map styles</string>
+    <string name="ft_map_layers_close">Close the layers</string>
+    <plurals name="ft_map_layers_button_desc">
+        <item quantity="one">Map layers: %1$s background, %2$d overlay on</item>
+        <item quantity="other">Map layers: %1$s background, %2$d overlays on</item>
+    </plurals>
+    <string name="ft_map_layers_button_error">%1$s. A layer is not loading.</string>
+    <plurals name="ft_map_header_overlays">
+        <item quantity="one">%1$s + %2$d overlay</item>
+        <item quantity="other">%1$s + %2$d overlays</item>
+    </plurals>
+    <string name="ft_map_header_not_showing">%1$d not showing here</string>
+    <string name="ft_map_header_join">%1$s · %2$s</string>
+
+    <string name="ft_map_style_field">Field</string>
+    <string name="ft_map_style_prospecting">Prospecting</string>
+    <string name="ft_map_style_history">History</string>
+    <string name="ft_map_style_terrain">Terrain</string>
+    <string name="ft_map_style_radiation">Radiation</string>
+    <string name="ft_map_style_summary">%1$s · %2$s</string>
+    <string name="ft_map_style_desc">%1$s, %2$s background, %3$s</string>
+    <string name="ft_map_style_save_new">New style</string>
+    <string name="ft_map_style_overwrite">Overwrite “%1$s”</string>
+    <string name="ft_map_hidden_hint">Some layers only cover Czechia (or Slovakia) and are hidden outside it. Those you switched on stay on and reappear there.</string>
+    <plurals name="ft_map_layers_count">
+        <item quantity="one">%d layer</item>
+        <item quantity="other">%d layers</item>
+    </plurals>
+    <plurals name="ft_map_style_changes">
+        <item quantity="one">+%d change</item>
+        <item quantity="other">+%d changes</item>
+    </plurals>
+    <string name="ft_map_style_save_current">Save current style</string>
+    <string name="ft_map_style_save_current_hint">As your own style</string>
+    <string name="ft_map_style_default_name">My style</string>
+    <string name="ft_map_style_reset">Restore style</string>
+    <string name="ft_map_style_save_mine">Save as my style</string>
+    <string name="ft_map_style_rename">Rename</string>
+    <string name="ft_map_style_delete">Delete</string>
+    <string name="ft_map_style_save_title">Save as my style</string>
+    <string name="ft_map_style_rename_title">Rename style</string>
+    <string name="ft_map_style_delete_title">Delete “%1$s”?</string>
+    <string name="ft_map_style_save">Save</string>
+    <string name="ft_map_style_name">Name</string>
+    <string name="ft_map_cancel">Cancel</string>
+
+    <string name="ft_map_overlays_row">Overlays</string>
+    <string name="ft_map_overlays_on">%1$d on</string>
+    <string name="ft_map_overlays_none">None on</string>
+    <string name="ft_map_overlays_more">%1$s and %2$d more</string>
+    <string name="ft_map_section_background">Background</string>
+    <string name="ft_map_group_geology">Geology &amp; radiation</string>
+    <string name="ft_map_group_nature">Nature &amp; land</string>
+    <string name="ft_map_section_summary_warn">%1$d of %2$d on · %3$d not showing</string>
+    <string name="ft_map_tile_historic">Historic</string>
+    <string name="ft_map_layer_3d">Tilted 3D view</string>
+    <string name="ft_map_layer_zhava">Žhavá místa</string>
+    <string name="ft_map_layer_safecast">Safecast</string>
+    <string name="ft_map_layer_bfs">BfS ODL</string>
+
+    <string name="ft_map_status_chip">%1$s – %2$s</string>
+    <string name="ft_map_status_zoom_in">Zoom in to see it (from zoom %1$d)</string>
+    <string name="ft_map_status_de_only">Not in view: Germany only</string>
+    <string name="ft_map_status_no_coverage">Not in view: no data here</string>
+    <string name="ft_map_status_covered">Hidden under %1$s</string>
+    <string name="ft_map_note_lidar_covers">At this opacity LiDAR covers: %1$s. Lower it to see them.</string>
+</resources>

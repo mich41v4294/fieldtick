@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map tab: map styles (presets) and the Advanced "all layers" screen (docs/design/MAP_LAYERS_UX.md). -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="ft_map_styles_title">Styl mapy</string>
+    <string name="ft_map_advanced_title">Pokročilé: všechny vrstvy</string>
+    <string name="ft_map_advanced_summary">Každá vrstva podle účelu, s průhledností a filtry</string>
+    <string name="ft_map_advanced_back">Zpět na styly mapy</string>
+    <string name="ft_map_layers_close">Zavřít vrstvy</string>
+    <plurals name="ft_map_layers_button_desc">
+        <item quantity="one">Vrstvy mapy: podklad %1$s, zapnutý %2$d překryv</item>
+        <item quantity="few">Vrstvy mapy: podklad %1$s, zapnuté %2$d překryvy</item>
+        <item quantity="many">Vrstvy mapy: podklad %1$s, zapnutých %2$d překryvů</item>
+        <item quantity="other">Vrstvy mapy: podklad %1$s, zapnutých %2$d překryvů</item>
+    </plurals>
+    <string name="ft_map_layers_button_error">%1$s. Některá vrstva se nenačítá.</string>
+    <plurals name="ft_map_header_overlays">
+        <item quantity="one">%1$s + %2$d překryv</item>
+        <item quantity="few">%1$s + %2$d překryvy</item>
+        <item quantity="many">%1$s + %2$d překryvu</item>
+        <item quantity="other">%1$s + %2$d překryvů</item>
+    </plurals>
+    <string name="ft_map_header_not_showing" tools:ignore="PluralsCandidate">Nezobrazeno: %1$d</string>
+    <string name="ft_map_header_join">%1$s · %2$s</string>
+
+    <string name="ft_map_style_field">V terénu</string>
+    <string name="ft_map_style_prospecting">Prospekce</string>
+    <string name="ft_map_style_history">Historie</string>
+    <string name="ft_map_style_terrain">Terén</string>
+    <string name="ft_map_style_radiation">Radiace</string>
+    <string name="ft_map_style_summary">%1$s · %2$s</string>
+    <string name="ft_map_style_desc">%1$s, podklad %2$s, %3$s</string>
+    <string name="ft_map_style_save_new">Nový styl</string>
+    <string name="ft_map_style_overwrite">Přepsat „%1$s“</string>
+    <string name="ft_map_hidden_hint">Některé vrstvy pokrývají jen Česko (nebo Slovensko) a mimo něj se skrývají. Ty, které jste zapnuli, zůstávají zapnuté a tam se znovu objeví.</string>
+    <plurals name="ft_map_layers_count">
+        <item quantity="one">%d vrstva</item>
+        <item quantity="few">%d vrstvy</item>
+        <item quantity="many">%d vrstvy</item>
+        <item quantity="other">%d vrstev</item>
+    </plurals>
+    <plurals name="ft_map_style_changes">
+        <item quantity="one">+%d změna</item>
+        <item quantity="few">+%d změny</item>
+        <item quantity="many">+%d změny</item>
+        <item quantity="other">+%d změn</item>
+    </plurals>
+    <string name="ft_map_style_save_current">Uložit aktuální styl</string>
+    <string name="ft_map_style_save_current_hint">Jako vlastní styl</string>
+    <string name="ft_map_style_default_name">Můj styl</string>
+    <string name="ft_map_style_reset">Obnovit styl</string>
+    <string name="ft_map_style_save_mine">Uložit jako můj styl</string>
+    <string name="ft_map_style_rename">Přejmenovat</string>
+    <string name="ft_map_style_delete">Smazat</string>
+    <string name="ft_map_style_save_title">Uložit jako můj styl</string>
+    <string name="ft_map_style_rename_title">Přejmenovat styl</string>
+    <string name="ft_map_style_delete_title">Smazat „%1$s“?</string>
+    <string name="ft_map_style_save">Uložit</string>
+    <string name="ft_map_style_name">Název</string>
+    <string name="ft_map_cancel">Zrušit</string>
+
+    <string name="ft_map_overlays_row">Překryvy</string>
+    <string name="ft_map_overlays_on" tools:ignore="PluralsCandidate">Zapnuto: %1$d</string>
+    <string name="ft_map_overlays_none">Žádný zapnutý</string>
+    <string name="ft_map_overlays_more" tools:ignore="PluralsCandidate">%1$s a další: %2$d</string>
+    <string name="ft_map_section_background">Podklad</string>
+    <string name="ft_map_group_geology">Geologie a radiace</string>
+    <string name="ft_map_group_nature">Příroda a pozemky</string>
+    <string name="ft_map_section_summary_warn" tools:ignore="PluralsCandidate">Zapnuto %1$d z %2$d · nezobrazuje se: %3$d</string>
+    <string name="ft_map_tile_historic">Historická</string>
+    <string name="ft_map_layer_3d">Nakloněný 3D pohled</string>
+    <string name="ft_map_layer_zhava">Žhavá místa</string>
+    <string name="ft_map_layer_safecast">Safecast</string>
+    <string name="ft_map_layer_bfs">BfS ODL</string>
+
+    <string name="ft_map_status_chip">%1$s – %2$s</string>
+    <string name="ft_map_status_zoom_in">Přibližte, ať ji uvidíte (od úrovně přiblížení %1$d)</string>
+    <string name="ft_map_status_de_only">Mimo záběr: jen Německo</string>
+    <string name="ft_map_status_no_coverage">Mimo záběr: tady nejsou data</string>
+    <string name="ft_map_status_covered">Skryto pod vrstvou %1$s</string>
+    <string name="ft_map_note_lidar_covers">Při této průhlednosti LiDAR zakrývá: %1$s. Snižte ji, ať je uvidíte.</string>
+</resources>

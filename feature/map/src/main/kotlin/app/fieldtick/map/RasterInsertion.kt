@@ -37,4 +37,15 @@ object RasterInsertion {
         if (!keepBaseRoadsOnTop) return own
         return base.firstOrNull { isBaseRoadOrLabel(it) }?.id ?: own
     }
+
+    /**
+     * Overlays always draw above the historic imagery (it is a background): [anchor] (as [anchorFor] returns it) is lowered to the
+     * lowest of the [overlayLayerIds] that the style already holds, so the raster goes below them whatever the install order was.
+     * With no such layer the anchor stays as it is.
+     */
+    fun belowOverlays(layers: List<StyleLayerRef>, anchor: String?, overlayLayerIds: Set<String>): String? {
+        val anchorIndex = anchor?.let { id -> layers.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+        val overlayIndex = layers.indexOfFirst { it.id in overlayLayerIds }.takeIf { it >= 0 } ?: return anchor
+        return if (anchorIndex == null || overlayIndex < anchorIndex) layers[overlayIndex].id else anchor
+    }
 }

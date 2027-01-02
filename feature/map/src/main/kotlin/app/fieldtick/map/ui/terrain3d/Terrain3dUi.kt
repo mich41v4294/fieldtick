@@ -143,7 +143,7 @@ fun Terrain3dHaze(controller: Terrain3dController, modifier: Modifier = Modifier
     }
 }
 
-/** The 3D block of the Base map page's Terrain section: the switch, its status line, and the relief-strength slider. */
+/** The 3D block of the layers sheet's Terrain group: the switch, its status line, and the relief-strength slider. */
 @Composable
 fun Terrain3dSection(
     controller: Terrain3dController,
@@ -176,7 +176,7 @@ fun Terrain3dSection(
                 .semantics { stateDescription = status },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Same icon disc, spacing and title style as the other switch rows of the Base map page, so the column lines up.
+            // Same icon disc, spacing and title style as the other switch rows of the layers sheet, so the column lines up.
             Surface(
                 shape = CircleShape,
                 color = if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,

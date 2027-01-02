@@ -57,7 +57,7 @@ class HeatHistoryUiTest {
                 ) {
                     MapContent(
                         state = state, onFindClick = onFind, onLongPress = {}, onViewport = {}, onCloseFocus = {}, onOpenOfflineMaps = {},
-                        layersOpen = layersOpen, heat = heat, onHeat = onHeat, heatSessions = sessions,
+                        layersOpen = layersOpen, layersScreen = app.fieldtick.ui.map.layers.LayersScreen.ADVANCED, heat = heat, onHeat = onHeat, heatSessions = sessions,
                     )
                 }
             }
@@ -110,7 +110,7 @@ class HeatHistoryUiTest {
     @Test fun layersSheetOffersTheHeatMapAndItsFiltersBehindAdjust() {
         var last: HeatHistoryPrefs? = null
         show(MapUiState(), HeatHistoryPrefs(enabled = true), layersOpen = true, sessions = listOf(HeatSessionChoice(1, "Walk", T, 100)), onHeat = { last = it })
-        compose.onNodeWithText("Survey history heat map").assertIsDisplayed()
+        compose.onNodeWithText("Survey history heat map").performScrollTo().assertIsDisplayed()
         // The tuning options are one tap away, not always open.
         compose.onNodeWithText("Last 30 days").assertDoesNotExist()
         compose.onNodeWithContentDescription("Adjust History heat").performScrollTo().performClick()

@@ -31,18 +31,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
+import app.fieldtick.map.layers.LayerId
 import app.fieldtick.designsystem.FtActionChip
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.LocalGloveMode
 
 /**
  * One tap from the map: the pinned layers as filter chips (selected = on, with a check so colour is never the only cue) and a
- * trailing button that opens the Prospecting page. Scrolls sideways, never wraps. Draw it only when [chips] is not empty.
+ * trailing button that opens the layers sheet. Scrolls sideways, never wraps. Draw it only when [chips] is not empty.
  */
 @Composable
 internal fun QuickChipRow(
     controls: LayerControls,
-    chips: List<ProspectingLayer>,
+    chips: List<LayerId>,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -51,7 +52,7 @@ internal fun QuickChipRow(
     val rowLabel = stringResource(R.string.ft_map_quick_row)
     val listState = rememberLazyListState()
     // The chip that was just switched on (or the first one that is on at start) is brought into view if it was clipped.
-    var previousOn by remember { mutableStateOf<Set<ProspectingLayer>?>(null) }
+    var previousOn by remember { mutableStateOf<Set<LayerId>?>(null) }
     val on = controls.snapshot.on
     LaunchedEffect(on, chips) {
         val before = previousOn
@@ -76,7 +77,7 @@ internal fun QuickChipRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items(chips, key = { it.name }) { layer ->
+            items(chips, key = { it.id }) { layer ->
                 val selected = layer in on
                 FtFilterChip(
                     selected = selected,

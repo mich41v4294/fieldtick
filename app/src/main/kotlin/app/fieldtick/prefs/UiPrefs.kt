@@ -105,6 +105,9 @@ data class UiPrefs(
     val mapQuickChips: Boolean = SettingsRegistry.UiDefaults.MAP_QUICK_CHIPS,
     val mapPinnedLayers: String = SettingsRegistry.UiDefaults.MAP_PINNED_LAYERS,
     val mapSections: String = SettingsRegistry.UiDefaults.MAP_SECTIONS,
+    /** Map tab: the map style (preset) the user applied last ("" = none) and their own saved styles (see `app.fieldtick.map.layers.LayerStyles`). */
+    val mapActiveStyle: String = SettingsRegistry.UiDefaults.MAP_ACTIVE_STYLE,
+    val mapUserStyles: String = SettingsRegistry.UiDefaults.MAP_USER_STYLES,
     val mapLegendOpen: Boolean = SettingsRegistry.UiDefaults.MAP_LEGEND_OPEN,
     val mapShowHistoric: Boolean = SettingsRegistry.UiDefaults.MAP_SHOW_HISTORIC,
     val mapHistoricEpoch: String = SettingsRegistry.UiDefaults.MAP_HISTORIC_EPOCH,
@@ -213,6 +216,8 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
             p[MAP_QUICK_CHIPS] = next.mapQuickChips
             p[MAP_PINNED] = next.mapPinnedLayers
             p[MAP_SECTIONS] = next.mapSections
+            p[MAP_ACTIVE_STYLE] = next.mapActiveStyle
+            p[MAP_USER_STYLES] = next.mapUserStyles
             p[MAP_LEGEND_OPEN] = next.mapLegendOpen
             p[MAP_HISTORIC] = next.mapShowHistoric
             p[MAP_HISTORIC_EPOCH] = next.mapHistoricEpoch
@@ -295,6 +300,8 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         mapQuickChips = p[MAP_QUICK_CHIPS] ?: UiPrefs().mapQuickChips,
         mapPinnedLayers = p[MAP_PINNED] ?: UiPrefs().mapPinnedLayers,
         mapSections = p[MAP_SECTIONS] ?: UiPrefs().mapSections,
+        mapActiveStyle = p[MAP_ACTIVE_STYLE] ?: UiPrefs().mapActiveStyle,
+        mapUserStyles = p[MAP_USER_STYLES] ?: UiPrefs().mapUserStyles,
         mapLegendOpen = p[MAP_LEGEND_OPEN] ?: UiPrefs().mapLegendOpen,
         mapShowHistoric = p[MAP_HISTORIC] ?: UiPrefs().mapShowHistoric,
         mapHistoricEpoch = p[MAP_HISTORIC_EPOCH] ?: UiPrefs().mapHistoricEpoch,
@@ -378,6 +385,8 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         private val MAP_QUICK_CHIPS = booleanPreferencesKey("mapQuickChips")
         private val MAP_PINNED = stringPreferencesKey("mapPinnedLayers")
         private val MAP_SECTIONS = stringPreferencesKey("mapSections")
+        private val MAP_ACTIVE_STYLE = stringPreferencesKey("mapActiveStyle")
+        private val MAP_USER_STYLES = stringPreferencesKey("mapUserStyles")
         private val MAP_LEGEND_OPEN = booleanPreferencesKey("mapLegendOpen")
         private val MAP_HISTORIC = booleanPreferencesKey("mapShowHistoric")
         private val MAP_HISTORIC_EPOCH = stringPreferencesKey("mapHistoricEpoch")

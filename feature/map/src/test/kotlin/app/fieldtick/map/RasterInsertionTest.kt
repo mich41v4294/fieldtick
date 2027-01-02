@@ -1,5 +1,7 @@
 package app.fieldtick.map
 
+import app.fieldtick.map.ui.HistoricImageryPlugin
+import app.fieldtick.map.wms.WmsOverlayGroup
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -53,5 +55,27 @@ class RasterInsertionTest {
         val s = listOf(fill("background"), fill("road_minor"))
         assertThat(RasterInsertion.anchorFor(s, true, "fieldtick-track")).isEqualTo("road_minor")
         assertThat(RasterInsertion.anchorFor(s, false, "fieldtick-track")).isNull()
+    }
+
+    @Test fun `the historic raster goes below an overlay the style already holds`() {
+        val s = listOf(fill("background"), fill("road_minor"), fill("fieldtick-geology-layer"), fill("fieldtick-hillshade"), fill("fieldtick-track"))
+        val overlays = setOf("fieldtick-geology-layer")
+        // Everything above the base (no roads on top): the anchor is the relief layer, the geology is lower, so the raster goes below it.
+        assertThat(RasterInsertion.belowOverlays(s, "fieldtick-hillshade", overlays)).isEqualTo("fieldtick-geology-layer")
+        // Roads on top: the road anchor is already below the overlay.
+        assertThat(RasterInsertion.belowOverlays(s, "road_minor", overlays)).isEqualTo("road_minor")
+        assertThat(RasterInsertion.belowOverlays(s, null, overlays)).isEqualTo("fieldtick-geology-layer")
+        // No overlay in the style: unchanged.
+        assertThat(RasterInsertion.belowOverlays(s, "fieldtick-hillshade", setOf("nope"))).isEqualTo("fieldtick-hillshade")
+        assertThat(RasterInsertion.belowOverlays(s, null, setOf("nope"))).isNull()
+    }
+
+    @Test fun `the historic raster goes below the cadastre and contours layers too`() {
+        val cadastre = WmsOverlayGroup.CADASTRE.sources.first().layerId
+        val contours = WmsOverlayGroup.CONTOURS.sources.first().layerId
+        assertThat(HistoricImageryPlugin.OVERLAYS_ABOVE).containsAtLeast(cadastre, contours)
+        val s = listOf(fill("background"), fill(contours), fill(cadastre), fill("fieldtick-hillshade"), fill("fieldtick-track"))
+        assertThat(RasterInsertion.belowOverlays(s, "fieldtick-hillshade", HistoricImageryPlugin.OVERLAYS_ABOVE)).isEqualTo(contours)
+        assertThat(RasterInsertion.belowOverlays(s, "fieldtick-track", HistoricImageryPlugin.OVERLAYS_ABOVE)).isEqualTo(contours)
     }
 }

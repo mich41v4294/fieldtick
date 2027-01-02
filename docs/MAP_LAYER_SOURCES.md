@@ -55,7 +55,7 @@ Slovak source selection, the WMS request contract and the style bounds/zoom wind
 
 ## Geology overlay and tap-to-identify
 
-Research checked on **2026-12-29**. The overlay is a separate switch under Layers › Prospecting › Geology (off by default); it is
+Research checked on **2026-12-29**. The overlay is a separate switch under Layers › Advanced › Geology & radiation (off by default); it is
 not a `MapLayerProvider` kind: `GeologyMapPlugin` installs one raster layer, below the terrain hillshade and LiDAR layers when
 the style has them, and a tap on the map asks for the unit under the finger. Code: `feature/map/.../geology/`.
 
@@ -77,7 +77,7 @@ radioactivity. Only a measurement tells." It never states a level.
 ## Czech WMS overlays (protected areas, cadastre, contour lines)
 
 All three are data-driven entries of `WmsOverlaySource` (`feature/map/.../wms/WmsOverlays.kt`), grouped by `WmsOverlayGroup` (one
-switch per group under Layers › Prospecting, all off by default), installed by `WmsOverlayMapPlugin` and fetched through the single
+switch per group under Layers › Advanced › Nature & land, all off by default), installed by `WmsOverlayMapPlugin` and fetched through the single
 proxy route `wms/<id>/{z}/{x}/{y}.png` (zoom window per source, Czech box only, unknown ids refused). Like geology they are not
 `MapLayerProvider` kinds and never part of offline regions or packs.
 
@@ -160,7 +160,7 @@ rather than creating a second mining-only map implementation.
 
 ## Historic imagery (timeline layer)
 
-Researched 2027-01-01. The layer is a switch under Layers › Base map › Historic imagery (off by default) with a timeline of
+Researched 2027-01-01. The layer is a switch under Layers › Advanced › Background › Historic (off by default) with a timeline of
 years; the catalogue is `HistoricSources` (feature/map), tiles go through the map proxy route `historic/<id>/{z}/{x}/{y}`, which
 allows only catalogue epochs. Web Mercator services are forwarded; national-CRS WMTS (EPSG:5514) are warped on the device (below).
 

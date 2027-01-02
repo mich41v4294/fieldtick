@@ -3,6 +3,7 @@ package app.fieldtick.map.ui
 import app.fieldtick.map.HistoricEpoch
 import app.fieldtick.map.MapProxy
 import app.fieldtick.map.RasterInsertion
+import app.fieldtick.map.wms.WmsOverlayGroup
 import app.fieldtick.map.StyleLayerRef
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -43,7 +44,11 @@ class HistoricImageryPlugin(val epoch: HistoricEpoch, val roadsOnTop: Boolean = 
             val layer = RasterLayer(layerId, sourceId).withProperties(PropertyFactory.rasterOpacity(opacity))
             // Current roads and labels stay on top of the old map (or the raster goes above the whole base map); see RasterInsertion.
             val refs = style.layers.map { StyleLayerRef(it.id, it is SymbolLayer) }
-            val anchor = RasterInsertion.anchorFor(refs, roadsOnTop, belowLayerId.takeIf { style.getLayer(it) != null })
+            val anchor = RasterInsertion.belowOverlays(
+                refs,
+                RasterInsertion.anchorFor(refs, roadsOnTop, reliefAnchor(style, belowLayerId)),
+                OVERLAYS_ABOVE,
+            )
             if (anchor != null) style.addLayerBelow(layer, anchor) else style.addLayer(layer)
         }
     }
@@ -61,6 +66,10 @@ class HistoricImageryPlugin(val epoch: HistoricEpoch, val roadsOnTop: Boolean = 
     companion object {
         const val DEFAULT_OPACITY = 0.85f
         const val MIN_OPACITY = 0.2f
+
+        /** Raster overlays that always draw above the historic background (geology and the three WMS overlay groups). */
+        internal val OVERLAYS_ABOVE: Set<String> = setOf(GeologyMapPlugin.LAYER_ID) +
+            listOf(WmsOverlayGroup.PROTECTED_AREAS, WmsOverlayGroup.CADASTRE, WmsOverlayGroup.CONTOURS).flatMap { g -> g.sources.map { it.layerId } }
 
         fun sourceIdOf(epochId: String) = "fieldtick-historic-$epochId"
         fun layerIdOf(epochId: String) = "fieldtick-historic-$epochId-layer"

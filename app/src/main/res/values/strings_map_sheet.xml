@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Map tab: Base map and Prospecting layers sheet, quick chips, legend (docs/design/MAP_LAYERS_UX.md). -->
+<!-- Map tab: quick chips, legend and shared sheet strings (docs/design/MAP_LAYERS_UX.md). -->
 <resources>
-    <string name="ft_map_prospecting_title">Prospecting layers</string>
-    <string name="ft_map_page_base">Base map</string>
-    <string name="ft_map_page_prospecting">Prospecting</string>
-    <string name="ft_map_pages_label">Layers page</string>
-    <string name="ft_map_base_button_desc">Base map, %1$s selected</string>
-    <string name="ft_map_base_button_error">%1$s. A layer is not loading.</string>
-    <string name="ft_map_prospecting_button_on">Prospecting layers, %1$d map overlays on</string>
-    <string name="ft_map_section_map_type">Map type</string>
     <string name="ft_map_tile_topo">Topo</string>
     <string name="ft_map_tile_standard">Standard</string>
     <string name="ft_map_tile_satellite">Satellite</string>

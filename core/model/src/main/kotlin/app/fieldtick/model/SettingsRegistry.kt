@@ -88,7 +88,7 @@ object SettingsRegistry {
         const val MAP_SHOW_HEAT = true
         const val MAP_SHOW_FINDS = true
         const val MAP_SHOW_CUSTOM = true
-        /** Map tab: the optional terrain rasters of the Base map page; off until switched on. */
+        /** Map tab: the optional terrain rasters of the layers sheet (Advanced > Terrain); off until switched on. */
         const val MAP_SHOW_LIDAR = false
         const val MAP_SHOW_TERRAIN = false
         const val MAP_SHOW_TOURIST = false
@@ -106,8 +106,10 @@ object SettingsRegistry {
         const val MAP_QUICK_CHIPS = true
         /** Map tab: the pinned quick switches, comma-separated layer ids (at most four; empty = none pinned). */
         const val MAP_PINNED_LAYERS = "finds,track,survey_heat,coverage"
-        /** Map tab: sections of the Prospecting page the user opened (`id:1`) or closed (`id:0`), comma-separated. */
+        /** Map tab: sections of the Advanced screen the user opened (`id:1`) or closed (`id:0`), comma-separated. */
         const val MAP_SECTIONS = ""
+        const val MAP_ACTIVE_STYLE = ""
+        const val MAP_USER_STYLES = ""
         /** Map tab: the on-map legend is open (it starts collapsed to a small pill). */
         const val MAP_LEGEND_OPEN = false
         /** Map tab: the historic imagery layer is on, the epoch (catalogue id, empty = none chosen yet) and its opacity. */
@@ -321,7 +323,7 @@ object SettingsRegistry {
         ui("navVoiceGuidance", SettingType.BOOLEAN, UiDefaults.NAV_VOICE_GUIDANCE, emptyList(), "settings_title"),
         // Online place search: a switch on the Privacy screen and next to the map search results (privacy notice there).
         ui("mapOnlineSearch", SettingType.BOOLEAN, UiDefaults.MAP_ONLINE_SEARCH, privacy + "privacy_online_header", "privacy_online_search", "privacy_online_search_summary"),
-        // Map tab › Base map and Prospecting layers (set in the layers sheet and quick chips, not in Settings).
+        // Map tab › layers sheet (set in the layers sheet and quick chips, not in Settings).
         ui("mapShowTrack", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_TRACK, emptyList(), "settings_title"),
         ui("mapShowHeat", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_HEAT, emptyList(), "settings_title"),
         ui("mapShowFinds", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_FINDS, emptyList(), "settings_title"),
@@ -338,6 +340,8 @@ object SettingsRegistry {
         ui("mapQuickChips", SettingType.BOOLEAN, UiDefaults.MAP_QUICK_CHIPS, emptyList(), "settings_title"),
         ui("mapPinnedLayers", SettingType.STRING, UiDefaults.MAP_PINNED_LAYERS, emptyList(), "settings_title"),
         ui("mapSections", SettingType.STRING, UiDefaults.MAP_SECTIONS, emptyList(), "settings_title"),
+        ui("mapActiveStyle", SettingType.STRING, UiDefaults.MAP_ACTIVE_STYLE, emptyList(), "settings_title"),
+        ui("mapUserStyles", SettingType.STRING, UiDefaults.MAP_USER_STYLES, emptyList(), "settings_title"),
         ui("mapLegendOpen", SettingType.BOOLEAN, UiDefaults.MAP_LEGEND_OPEN, emptyList(), "settings_title"),
         ui("mapShowHistoric", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_HISTORIC, emptyList(), "settings_title"),
         ui("mapHistoricEpoch", SettingType.STRING, UiDefaults.MAP_HISTORIC_EPOCH, emptyList(), "settings_title"),

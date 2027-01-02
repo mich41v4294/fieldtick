@@ -1666,7 +1666,8 @@ internal fun MapContent(
                     heat = { m ->
                         HeatLegendContent(heat.stat, heatStatus, state.colorScale, state.settings.display.doseRateUnit, m)
                     },
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp),
+                    // Same bottom edge as the controls at the bottom end (which ride above the hinge in the wide layout).
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp + if (wide) belowHinge else 0.dp),
                 )
             }
         }

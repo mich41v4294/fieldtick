@@ -10,7 +10,7 @@
     <string name="bfs_point_kind">Sonda</string>
     <string name="bfs_fact_cosmic">Kozmická zložka</string>
     <string name="bfs_fact_terrestrial">Pozemská zložka</string>
-    <string name="bfs_fact_window">Nameraný</string>
+    <string name="bfs_fact_window">Meranie</string>
     <string name="bfs_flag_operating">V prevádzke</string>
     <string name="bfs_flag_not_operating">Mimo prevádzky</string>
     <string name="bfs_flag_validated">Validované</string>

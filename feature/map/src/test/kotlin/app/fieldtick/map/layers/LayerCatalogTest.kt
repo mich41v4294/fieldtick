@@ -88,6 +88,16 @@ class LayerCatalogTest {
         assertThat(status(mid, LayerId.BFS)).isEqualTo(LayerStatus.ON_VISIBLE)
     }
 
+    @Test fun `Safecast and BFS get no fractional zoom tolerance because their repositories load nothing below the minimum`() {
+        val justBelow = report(on = setOf(LayerId.SAFECAST, LayerId.BFS), bounds = dresden, zoom = 6.6)
+        assertThat(status(justBelow, LayerId.BFS)).isEqualTo(LayerStatus.ON_OUT_OF_ZOOM)
+        val safecastJustBelow = report(on = setOf(LayerId.SAFECAST), bounds = dresden, zoom = 10.6)
+        assertThat(status(safecastJustBelow, LayerId.SAFECAST)).isEqualTo(LayerStatus.ON_OUT_OF_ZOOM)
+        val atMin = report(on = setOf(LayerId.SAFECAST, LayerId.BFS), bounds = dresden, zoom = 11.0)
+        assertThat(status(atMin, LayerId.SAFECAST)).isEqualTo(LayerStatus.ON_VISIBLE)
+        assertThat(status(atMin, LayerId.BFS)).isEqualTo(LayerStatus.ON_VISIBLE)
+    }
+
     @Test fun `own data layers and the terrain switch have no zoom limit`() {
         val r = report(on = setOf(LayerId.TRACK, LayerId.FINDS, LayerId.TERRAIN_3D, LayerId.RELIEF), bounds = prague, zoom = 1.0)
         listOf(LayerId.TRACK, LayerId.FINDS, LayerId.TERRAIN_3D, LayerId.RELIEF).forEach { assertThat(status(r, it)).isEqualTo(LayerStatus.ON_VISIBLE) }

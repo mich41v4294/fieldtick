@@ -42,14 +42,18 @@ sealed interface LayerCoverage {
 
 /**
  * The first zoom level a layer has data for; zooming out below [min] shows nothing (zooming in over-zooms the last level, which is
- * fine). The MapLibre zoom is fractional, so a layer already draws from [min] minus [HistoricImagery.ZOOM_TOLERANCE] (see [admits]).
+ * fine). The MapLibre zoom is fractional, so a raster tile layer already draws from [min] minus [tolerance] (see [admits]).
+ * Data layers that gate their own loading on `zoom < MIN_ZOOM` (Safecast, BfS) use [strict], with no tolerance.
  */
-data class ZoomWindow(val min: Int) {
+data class ZoomWindow(val min: Int, val tolerance: Double = HistoricImagery.ZOOM_TOLERANCE) {
     /** Whether the layer draws at the (fractional) camera [zoom]. */
-    fun admits(zoom: Double): Boolean = zoom >= min - HistoricImagery.ZOOM_TOLERANCE
+    fun admits(zoom: Double): Boolean = zoom >= min - tolerance
 
     companion object {
         val ANY = ZoomWindow(0)
+
+        /** A window for a layer whose repository loads nothing below [min], not even at a fractional zoom just under it. */
+        fun strict(min: Int) = ZoomWindow(min, tolerance = 0.0)
     }
 }
 
@@ -144,9 +148,9 @@ object LayerCatalog {
         wms(LayerId.CONTOURS, WmsOverlayGroup.CONTOURS, DrawBand.ABOVE_RELIEF),
 
         LayerDef(LayerId.ZHAVA, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, CZ_SK, ZoomWindow.ANY, DrawBand.COMMUNITY, hideOutsideCoverage = true),
-        LayerDef(LayerId.SAFECAST, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, LayerCoverage.World, ZoomWindow(SAFECAST_MIN_ZOOM), DrawBand.COMMUNITY),
+        LayerDef(LayerId.SAFECAST, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, LayerCoverage.World, ZoomWindow.strict(SAFECAST_MIN_ZOOM), DrawBand.COMMUNITY),
         // Germany only, but not hidden abroad: it is the one source a user may want to know about ("not in view").
-        LayerDef(LayerId.BFS, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, DE, ZoomWindow(BFS_MIN_ZOOM), DrawBand.COMMUNITY),
+        LayerDef(LayerId.BFS, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, DE, ZoomWindow.strict(BFS_MIN_ZOOM), DrawBand.COMMUNITY),
 
         data(LayerId.TRACK, pinnable = true),
         data(LayerId.FINDS, pinnable = true),

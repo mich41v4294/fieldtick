@@ -152,12 +152,14 @@ class LayerLogicTest {
         assertThat(p.quickChips).isTrue()
         assertThat(p.pinned).isEqualTo(QuickChips.DEFAULT)
         assertThat(p.legendOpen).isFalse()
+        assertThat(p.cadastre).isFalse()
+        assertThat(p.contours).isFalse()
     }
 
     @Test fun `every layer choice survives the prefs round trip`() {
         val chosen = MapLayerPrefs(
             track = false, heat = false, finds = false, custom = false, lidar = true, terrain = true, tourist = true,
-            lidarOpacity = 0.4f, geology = true, geologyOpacity = 0.35f, protectedAreas = true, quickChips = false, pinned = listOf(ProspectingLayer.IMPORTED), legendOpen = true,
+            lidarOpacity = 0.4f, geology = true, geologyOpacity = 0.35f, protectedAreas = true, cadastre = true, contours = true, quickChips = false, pinned = listOf(ProspectingLayer.IMPORTED), legendOpen = true,
             sections = mapOf("mydata" to false, "community" to true),
         )
         assertThat(UiPrefs().withMapLayerPrefs(chosen).mapLayerPrefs()).isEqualTo(chosen)

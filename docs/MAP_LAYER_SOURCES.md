@@ -74,10 +74,16 @@ Radiation hint: a keyword match on unit name, lithology and description (granite
 uranium/thorium minerals, plus Czech/Slovak terms) adds the neutral line "Rock of this kind often has elevated natural
 radioactivity. Only a measurement tells." It never states a level.
 
-## Protected areas overlay (Czechia)
+## Czech WMS overlays (protected areas, cadastre, contour lines)
 
-Research checked on **2027-01-01**. A separate switch under Layers › Prospecting › Protected areas (off by default); like geology it is
-not a `MapLayerProvider` kind: `ProtectedAreasMapPlugin` installs two raster layers below relief and FieldTick's own content.
+All three are data-driven entries of `WmsOverlaySource` (`feature/map/.../wms/WmsOverlays.kt`), grouped by `WmsOverlayGroup` (one
+switch per group under Layers › Prospecting, all off by default), installed by `WmsOverlayMapPlugin` and fetched through the single
+proxy route `wms/<id>/{z}/{x}/{y}.png` (zoom window per source, Czech box only, unknown ids refused). Like geology they are not
+`MapLayerProvider` kinds and never part of offline regions or packs.
+
+### Protected areas overlay
+
+Research checked on **2027-01-01**. Protected areas sit below relief and FieldTick's own content (`WmsPlacement.BELOW_RELIEF`).
 
 | Source | Service | Licence / credit |
 |---|---|---|
@@ -87,6 +93,19 @@ not a `MapLayerProvider` kind: `ProtectedAreasMapPlugin` installs two raster lay
 The capabilities list EPSG:4326/5514 only, but both services answer EPSG:3857 GetMap (transparent PNG), so tiles use the same
 Web Mercator bbox as the other WMS sources. Tiles are requested from z7 (over-zoomed past z17) and only inside the Czech box; they are not
 part of offline regions or packs. There is no tap-to-identify (the bespoke geology card is the only such pattern).
+
+### ČÚZK cadastral parcels and ZABAGED contour lines
+
+Research checked on **2027-01-02**. Both draw **above** the base map, the historic imagery and the relief rasters and below FieldTick's
+own content (`WmsPlacement.ABOVE_BASE`), so thin lines stay readable over orthophotos.
+
+| Source | Service | Notes |
+|---|---|---|
+| Cadastral map (parcel boundaries and numbers) | ČÚZK WMS 1.3.0 `https://services.cuzk.cz/wms/local-km-wms.asp`, layers `hranice_parcel,parcelni_cisla` | Capabilities: Fees "none", AccessConstraints "none", max 4096 px, CRS includes EPSG:3857. Empty below about 1:5000, so requested from z16. |
+| ZABAGED contour lines | ČÚZK ArcGIS WMS `https://ags.cuzk.gov.cz/arcgis/services/ZABAGED_VRSTEVNICE/MapServer/WMSServer`, layer `0` ("Vrstevnice"), style `default` | CRS includes EPSG:3857. Requested from z14 (the layer is limited to 1:9449, so z14 and z15 tiles are requested as 1024 px and 512 px images). |
+
+Licence (both): ČÚZK open data since 1. 7. 2023, "Zásady užívání dat a služeb ZÚ" §1.2 and §7.3
+(<https://geoportal.cuzk.gov.cz/Dokumenty/Podminky.pdf>); network services are free of charge, avoid unreasonable load. Credit `© ČÚZK`.
 
 ## Offline style behavior
 

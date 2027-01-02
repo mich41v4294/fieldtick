@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Czech ČÚZK overlays: cadastral parcels and ZABAGED contour lines. -->
+<resources>
+    <string name="ft_cadastre_layer_title">Cadastral parcels</string>
+    <string name="ft_cadastre_layer_description">Parcel boundaries and numbers from the ČÚZK cadastral map: who owns the ground you are on. Czechia only, online only, visible from about zoom 16. Not a legal document.</string>
+    <string name="ft_cadastre_attribution">Cadastral map: © ČÚZK</string>
+    <string name="ft_contours_layer_title">Contour lines</string>
+    <string name="ft_contours_layer_description">ZABAGED contour lines from ČÚZK, drawn above the map and historic imagery. Czechia only, online only, visible from about zoom 14.</string>
+    <string name="ft_contours_attribution">Contour lines (ZABAGED): © ČÚZK</string>
+</resources>

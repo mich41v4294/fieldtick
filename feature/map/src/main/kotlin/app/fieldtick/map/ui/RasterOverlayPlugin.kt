@@ -3,6 +3,7 @@ package app.fieldtick.map.ui
 import app.fieldtick.geo.GeoBounds
 import app.fieldtick.map.MapProxy
 import app.fieldtick.map.RasterTileProvider
+import app.fieldtick.map.StyleComposer
 import app.fieldtick.map.TileSourceType
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -72,6 +73,17 @@ abstract class RasterOverlayPlugin : MapOverlayPlugin {
 
     override fun detach() {
         style = null
+    }
+
+    /**
+     * Where an overlay that should still be shaded by relief goes: below the terrain hillshade / DEM / LiDAR layers when the
+     * style has them, else below [belowLayerId] (FieldTick's own content); null = on top of the style.
+     */
+    protected fun reliefAnchor(style: Style, belowLayerId: String): String? {
+        val relief = style.layers.map { it.id }.firstOrNull {
+            it == StyleComposer.HILLSHADE_LAYER_ID || it == "${StyleComposer.DEM_SOURCE_ID}-layer" || it.startsWith("fieldtick-lidar")
+        }
+        return relief ?: belowLayerId.takeIf { style.getLayer(it) != null }
     }
 
     /**

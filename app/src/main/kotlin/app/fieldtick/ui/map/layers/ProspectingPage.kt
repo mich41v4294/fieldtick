@@ -1,5 +1,6 @@
 package app.fieldtick.ui.map.layers
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -12,12 +13,15 @@ import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.SquareFoot
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.Texture
 import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -53,6 +57,8 @@ internal object ProspectingSections {
     const val COMMUNITY = "community"
     const val GEOLOGY = "geology"
     const val PROTECTED = "protected"
+    const val CADASTRE = "cadastre"
+    const val CONTOURS = "contours"
 }
 
 /** The geology overlay row: switch, opacity and the link to the source map. Null in previews that do not need it. */
@@ -65,8 +71,8 @@ internal class GeologyControls(
     val onOpenSource: () -> Unit,
 )
 
-/** The protected-areas overlay row (Czech AOPK layer): only a switch. Null in previews that do not need it. */
-internal class ProtectedAreasControls(val enabled: Boolean, val onEnabled: (Boolean) -> Unit)
+/** A Czech WMS overlay row (protected areas, cadastral parcels, contour lines): only a switch. Null in previews that do not need it. */
+internal class OverlaySwitchControls(val enabled: Boolean, val onEnabled: (Boolean) -> Unit)
 
 /** What the page needs to flip and pin layers; shared with the quick chips so a chip and its row never disagree. */
 internal class LayerControls(
@@ -104,7 +110,9 @@ internal fun ProspectingPage(
     inOuting: Boolean,
     onImportGpx: () -> Unit,
     geology: GeologyControls? = null,
-    protectedAreas: ProtectedAreasControls? = null,
+    protectedAreas: OverlaySwitchControls? = null,
+    cadastre: OverlaySwitchControls? = null,
+    contours: OverlaySwitchControls? = null,
 ) {
     fun open(section: String, default: Boolean) = prefs.sectionOpen(section, default)
     fun setOpen(section: String, v: Boolean) = onPrefs { it.copy(sections = it.sections + (section to v)) }
@@ -220,20 +228,19 @@ internal fun ProspectingPage(
             }
         }
 
-        // ---- Protected areas (AOPK ČR: protected areas and Natura 2000, Czechia only)
-        if (protectedAreas != null) {
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp))
-            LayerSection(
-                stringResource(R.string.ft_protected_layer_title),
-                stringResource(if (protectedAreas.enabled) R.string.ft_map_layer_on else R.string.ft_map_layer_off),
-                open(ProspectingSections.PROTECTED, protectedAreas.enabled),
-                { setOpen(ProspectingSections.PROTECTED, it) },
-            ) {
-                LayerSwitch(
-                    Icons.Rounded.Park, stringResource(R.string.ft_protected_layer_title), stringResource(R.string.ft_protected_layer_description), protectedAreas.enabled,
-                ) { protectedAreas.onEnabled(it) }
-            }
-        }
+        // ---- Czech WMS overlays (AOPK protected areas and Natura 2000; ČÚZK cadastral parcels and contour lines)
+        OverlaySwitchSection(
+            protectedAreas, ProspectingSections.PROTECTED, Icons.Rounded.Park, R.string.ft_protected_layer_title, R.string.ft_protected_layer_description,
+            ::open, ::setOpen,
+        )
+        OverlaySwitchSection(
+            cadastre, ProspectingSections.CADASTRE, Icons.Rounded.SquareFoot, R.string.ft_cadastre_layer_title, R.string.ft_cadastre_layer_description,
+            ::open, ::setOpen,
+        )
+        OverlaySwitchSection(
+            contours, ProspectingSections.CONTOURS, Icons.Rounded.Terrain, R.string.ft_contours_layer_title, R.string.ft_contours_layer_description,
+            ::open, ::setOpen,
+        )
 
         // ---- Community
         if (community.layers.isNotEmpty()) {
@@ -251,5 +258,28 @@ internal fun ProspectingPage(
                 }
             }
         }
+    }
+}
+
+/** One section holding one overlay switch (nothing when [controls] is null): the shape every Czech WMS overlay shares. */
+@Composable
+private fun OverlaySwitchSection(
+    controls: OverlaySwitchControls?,
+    section: String,
+    icon: ImageVector,
+    @StringRes title: Int,
+    @StringRes description: Int,
+    isOpen: (String, Boolean) -> Boolean,
+    setOpen: (String, Boolean) -> Unit,
+) {
+    if (controls == null) return
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+    LayerSection(
+        stringResource(title),
+        stringResource(if (controls.enabled) R.string.ft_map_layer_on else R.string.ft_map_layer_off),
+        isOpen(section, controls.enabled),
+        { setOpen(section, it) },
+    ) {
+        LayerSwitch(icon, stringResource(title), stringResource(description), controls.enabled) { controls.onEnabled(it) }
     }
 }

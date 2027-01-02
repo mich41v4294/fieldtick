@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bfs_layer_desc">Nemecké sondy okolitého dávkového príkonu, hodinové hodnoty (odlinfo.bfs.de, BfS), len na čítanie</string>
+    <string name="bfs_legend_point">Sonda BfS (štvorec; sivá = mimo prevádzky)</string>
+    <string name="bfs_filter_note">Sondy sa načítavajú pre zobrazenú oblasť po priblížení (len Nemecko). Hodnoty sú hodinové priemery.</string>
+    <string name="bfs_intro_title">Nemecké sondy dávkového príkonu na vašej mape</string>
+    <string name="bfs_intro_body">Nemecký spolkový úrad na ochranu pred žiarením (BfS) prevádzkuje asi 1700 pevných sond, ktoré nepretržite merajú gama príkon okolitého dávkového ekvivalentu. FieldTick zobrazuje poslednú hodinovú hodnotu každej sondy len na čítanie a odkazuje na odlinfo.bfs.de.</string>
+    <string name="bfs_intro_rules">Hodnota zahŕňa prirodzenú kozmickú zložku. Hodnoty sú také, ako ich BfS zverejnil: sonda označená ako mimo prevádzky alebo zatiaľ nevalidovaná môže ukazovať nesprávne. Sondy stoja asi 1\u00A0m nad zemou, takže sa nedajú porovnávať s meraním tesne pri hornine.</string>
+    <string name="bfs_credit_note">© Bundesamt für Strahlenschutz (BfS), Datenlizenz Deutschland – Namensnennung – Version 2.0. Zobrazené len na čítanie z odlinfo.bfs.de; bez väzby na BfS a bez jeho podpory. Od júla 2025 BfS počíta dávkový príkon inak, hodnoty sú mierne vyššie, staršie hodnoty preto nie sú priamo porovnateľné.</string>
+    <string name="bfs_point_kind">Sonda</string>
+    <string name="bfs_fact_cosmic">Kozmická zložka</string>
+    <string name="bfs_fact_terrestrial">Pozemská zložka</string>
+    <string name="bfs_fact_window">Nameraný</string>
+    <string name="bfs_flag_operating">V prevádzke</string>
+    <string name="bfs_flag_not_operating">Mimo prevádzky</string>
+    <string name="bfs_flag_validated">Validované</string>
+    <string name="bfs_flag_unvalidated">Zatiaľ nevalidované</string>
+</resources>

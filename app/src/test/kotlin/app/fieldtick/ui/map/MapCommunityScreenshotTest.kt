@@ -85,6 +85,8 @@ class MapCommunityScreenshotTest {
     @Test fun layersSheetSk() = shoot("layers_sheet_sk", ZhavaSamples.bothLayersSheet(), layersOpen = true, qualifiers = "+sk")
     @Test fun safecastPoint() = shoot("safecast_point", ZhavaSamples.safecastPointSelected())
     @Test fun safecastPointCs() = shoot("safecast_point_cs", ZhavaSamples.safecastPointSelected(), qualifiers = "+cs")
+    @Test fun bfsPoint() = shoot("bfs_point", ZhavaSamples.bfsPointSelected())
+    @Test fun bfsPointCs() = shoot("bfs_point_cs", ZhavaSamples.bfsPointSelected(), qualifiers = "+cs")
     @Test fun safecastDrive() = shoot("safecast_drive", ZhavaSamples.safecastDriveSelected())
     @Test fun nearMe() = shoot("near_me", ZhavaSamples.nearMeBoth())
     @Test fun legend() = shoot("legend", ZhavaSamples.legendBoth())

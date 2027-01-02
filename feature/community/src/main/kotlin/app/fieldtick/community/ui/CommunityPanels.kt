@@ -180,6 +180,7 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
                 }
             }
 
+            if (caps.hasInactive || f.onlyActive) SwitchRow(stringResource(R.string.cm_only_active), f.onlyActive) { actions.onFilter(id, f.copy(onlyActive = it)) }
             if (info.has(Capability.PHOTOS)) SwitchRow(stringResource(R.string.cm_only_photos), f.onlyPhotos) { actions.onFilter(id, f.copy(onlyPhotos = it)) }
             SwitchRow(stringResource(R.string.cm_heatmap_long), f.heatmap) { actions.onFilter(id, f.copy(heatmap = it)) }
 

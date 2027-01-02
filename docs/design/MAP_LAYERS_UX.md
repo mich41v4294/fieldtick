@@ -57,7 +57,7 @@ Frequency = how often a field user needs it while out (H daily/each walk, M per 
 | 10 | Terrain relief (+ status) | switch | `layers.terrain` | global hillshade | L |
 | 11 | Tourist map (+ status) | switch | `layers.tourist` | OpenTopoMap raster | L |
 | 12 | "Map layer not loading? Report it" | link, shown only when an enabled raster layer is in ERROR | - | GitHub issue prefilled with layer names and reasons (no URLs, no positions) | rare |
-| 13+ | Community sources, top-most first (Žhavá místa, Safecast): switch, legend link, licence, own filters | section per source | community prefs | shared hot-spot data | M |
+| 13+ | Community sources, top-most first (Žhavá místa, Safecast, BfS ODL): switch, legend link, licence, own filters | section per source | community prefs | shared hot-spot data | M |
 
 Not in the sheet yet but arriving (group, sweep UX): group members/tracks/finds visibility, stale-member window
 (`group.showStaleMembers`), sweep line plan/next line.
@@ -171,7 +171,7 @@ within the row (not always expanded).
    (first 6, then "All members" opens the group screen).
 4. **Imported** - master switch (today's "Custom map layers"), per-layer rows (switch, delete, areas switch/import),
    then **Shared trips** sub-group (master switch + per trip) and an `Import GPX...` button (also in the overflow).
-5. **Community** - one row per source (Žhavá místa, Safecast): switch + one-line description; when on: Legend,
+5. **Community** - one row per source (Žhavá místa, Safecast, BfS ODL): switch + one-line description; when on: Legend,
    Licence, filters (as today, `CommunityLayerSection`).
 
 6. **Geology** (added after this design) - a section before Community: switch (off by default), opacity slider (0.2-1.0, default 0.6)

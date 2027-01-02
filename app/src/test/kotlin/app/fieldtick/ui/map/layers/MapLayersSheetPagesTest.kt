@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -81,7 +83,7 @@ class MapLayersSheetPagesTest {
         compose.waitForIdle()
         compose.onNodeWithText("Map type").assertIsDisplayed()
         // The footer sits below the Historic imagery section now: scroll the sheet to it.
-        compose.onNodeWithText("Map not loading? Report it").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Map not loading? Report it").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `the page switch hops between Base map and Prospecting`() {
@@ -109,7 +111,32 @@ class MapLayersSheetPagesTest {
 
     @Test fun `report link is always at the bottom of the Base map page even with nothing failing`() {
         show(layersOpen = true, page = LayersPage.BASE_MAP)
-        compose.onNodeWithText("Map not loading? Report it").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Map not loading? Report it").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Map data & licences").assertIsDisplayed()
+        compose.onNodeWithTag(app.fieldtick.feedback.REPORT_BADGE_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun `report icon carries an error badge only while a layer is failing`() {
+        var failing by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            FieldTickTheme(display = DisplayConfig(dynamicColor = false)) {
+                BaseMapFooter(
+                    choice = BaseMapChoice(MapStyle.TOPO, tourist = false),
+                    layers = app.fieldtick.ui.map.MapLayers(satellite = failing),
+                    lidarState = app.fieldtick.map.LidarLayerState(),
+                    satelliteState = app.fieldtick.map.MapLayerState(enabled = failing, status = if (failing) app.fieldtick.map.MapLayerStatus.ERROR else app.fieldtick.map.MapLayerStatus.OFF),
+                    terrainState = app.fieldtick.map.MapLayerState(),
+                    touristState = app.fieldtick.map.MapLayerState(),
+                    onMapData = {},
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Map not loading? Report it").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Map data & licences").assertIsDisplayed()
+        compose.onNodeWithTag(app.fieldtick.feedback.REPORT_BADGE_TAG, useUnmergedTree = true).assertDoesNotExist()
+        failing = true
+        compose.waitForIdle()
+        compose.onNodeWithTag(app.fieldtick.feedback.REPORT_BADGE_TAG, useUnmergedTree = true).assertExists()
     }
 
     @Test fun `tiles show the style as selected and tapping one writes the style`() {
@@ -136,7 +163,7 @@ class MapLayersSheetPagesTest {
     fun `czech page names`() {
         show(layersOpen = true, page = LayersPage.BASE_MAP)
         compose.onNodeWithText("Typ mapy").assertIsDisplayed()
-        compose.onNodeWithText("Mapa se nenačítá? Nahlaste to").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Mapa se nenačítá? Nahlaste to").performScrollTo().assertIsDisplayed()
     }
 
     // ---- Prospecting page

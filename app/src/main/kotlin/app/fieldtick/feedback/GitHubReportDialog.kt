@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,12 +18,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.crash.shareZip
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBadge
 import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtLoadingIndicator
@@ -98,11 +104,12 @@ fun GitHubReportDialog(
 }
 
 /**
- * A quiet text link for troubleshooting screens ("Detector not found? Tell us on GitHub"). It opens the bug form
- * with a one-line [summary]; shown only where something already went wrong, never as a prompt.
+ * A compact icon button for troubleshooting screens ("Map not loading? Report it"). It opens the bug form with a
+ * one-line [summary]; [label] is its accessibility label and long-press tooltip. While something is actually
+ * failing ([failing]) it carries an error badge dot so it stands out.
  */
 @Composable
-fun GitHubHelpLink(label: String, title: String, summary: String, modifier: Modifier = Modifier, tonal: Boolean = false) {
+fun GitHubHelpLink(label: String, title: String, summary: String, modifier: Modifier = Modifier, failing: Boolean = false) {
     val context = LocalContext.current
     val noBrowser = stringResource(R.string.ft_gh_no_browser)
     val open = {
@@ -110,10 +117,11 @@ fun GitHubHelpLink(label: String, title: String, summary: String, modifier: Modi
             android.widget.Toast.makeText(context, noBrowser, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
-    // Tonal while something is actually failing (the map layers page), a quiet text link otherwise.
-    if (tonal) {
-        FtTonalButton(onClick = open, modifier = modifier) { Text(label) }
-    } else {
-        FtTonalButton(onClick = open, modifier = modifier) { Text(label) }
+    FtIconButton(label = label, onClick = open, modifier = modifier.size(if (LocalGloveMode.current) 56.dp else 48.dp), tooltip = true) {
+        BadgedBox(badge = { if (failing) FtBadge(modifier = Modifier.testTag(REPORT_BADGE_TAG), containerColor = MaterialTheme.colorScheme.error) }) {
+            Icon(Icons.Rounded.BugReport, contentDescription = null)
+        }
     }
 }
+
+const val REPORT_BADGE_TAG = "ft_report_failing_badge"

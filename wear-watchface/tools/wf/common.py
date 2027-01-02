@@ -284,11 +284,17 @@ def ambient_variant(value, target="alpha", transition=None):
     return f'<Variant mode="AMBIENT" target="{target}" value="{value}"{extra}/>'
 
 
-def part_draw(x, name, body, ambient_alpha=None, box=(0, 0, W, W), alpha=None, transition=None):
-    """A PartDraw drawn by [body]. [alpha] is the interactive alpha (0..255, None = opaque), [ambient_alpha] the ambient one."""
+BLINK_EXPR = "80 + 175 * ([SECOND] % 2)"   # alpha of a blinking alarm mark: bright on odd seconds, dim on even ones
+
+
+def part_draw(x, name, body, ambient_alpha=None, box=(0, 0, W, W), alpha=None, transition=None, blink=False):
+    """A PartDraw drawn by [body]. [alpha] is the interactive alpha (0..255, None = opaque), [ambient_alpha] the ambient one. [blink]=True
+    pulses the alpha once a second (BLINK_EXPR on the seconds source; interactive only, so give it ambient_alpha=0 and a static twin)."""
     alpha_attr = f' alpha="{alpha}"' if alpha is not None else ""
     x.open(f'<PartDraw name="{name}" x="{round(box[0])}" y="{round(box[1])}" width="{round(box[2])}" height="{round(box[3])}"{alpha_attr}>')
     body()
+    if blink:
+        x.add(f'<Transform target="alpha" value="{BLINK_EXPR}"/>')
     if ambient_alpha is not None:
         x.add(ambient_variant(ambient_alpha, "alpha", transition))
     x.close("PartDraw")
@@ -1305,7 +1311,7 @@ def _chord(r_inner, dy):
 # TITLE. LONG_TEXT has the whole sentence ("0.124 µSv/h · Normal") in TEXT and a title ("×1.4 background"). The TEXT never contains
 # the unit, so a slot always draws TITLE next to or under the value (slot_pill, slot_circular, slot_edge_arc "value_title").
 # TITLE can be empty (any other provider, a status alarm word): an empty text draws nothing, so the slot treatments stay valid.
-UNIT_SAMPLES = {"rate": "µSv/h", "dose": "µSv", "status": "Status"}   # the longest title a kind sends (layout checker and inline split)
+UNIT_SAMPLES = {"rate": "µSv/h", "dose": "µSv", "status": "Status", "steps": "Steps", "battery": "Bat"}   # the longest title a kind sends (layout checker and inline split)
 UNIT_SAMPLE_DEFAULT = "µSv/h"
 # The longest alarm words (en, cs, sk) a status slot must hold; "Nebezpečenstvo" is the longest of the set. A status slot draws the
 # word in the "label" role and auto-sizes (down to TYPE_MIN_PX), so it is judged at that size.
@@ -1346,13 +1352,16 @@ def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types
     vrole = "label" if status else "title"
     vh = round(type_of(vrole)[0] * 1.25)          # value line height
     lh = 24                                       # title line height (label role)
-    show_title = title and (not icon or d >= 104)  # an icon, a value and a title need the room
-    ih = round(d * 0.26) if icon else 0
-    block = (ih + 4 if icon else 0) + vh + ((lh - 6) if show_title else 0)
-    top = (d - block) / 2 + (1 if show_title else 0)
+    # With an icon the TITLE shares the icon row: the guidance for SHORT_TEXT / RANGED_VALUE is "show only one of icon or short title"
+    # (WFF complication reference), and a provider sends one of them (battery: icon; steps: title "Steps"), so whichever exists is drawn.
+    shared = bool(icon and title)
+    show_title = bool(title)
+    ih = round(d * (0.22 if shared else 0.26)) if icon else 0
+    block = (ih + 4 if icon else 0) + vh + ((lh - 6) if show_title and not icon else 0)
+    top = (d - block) / 2 + (1 if show_title and not icon else 0) + (4 if shared else 0)
     icon_y = top
     val_y = top + (ih + 4 if icon else 0)
-    title_y = val_y + vh - 6
+    title_y = (icon_y + (ih - lh) / 2) if shared else val_y + vh - 6
     avail = _chord(r_in, abs(val_y + vh / 2 - d / 2) + 0.36 * type_of(vrole)[0])   # the chord at the far edge of the glyphs
     tw_ = _chord(r_in, abs(title_y + lh / 2 - d / 2) + 0.36 * type_of("label")[0]) if show_title else 0
     vw_, tw_ = round(avail), round(tw_)
@@ -1360,7 +1369,7 @@ def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types
     unit = UNIT_SAMPLES.get(kind, UNIT_SAMPLE_DEFAULT)
     specs = [(sample, vrole, avail, None, bool(status))]
     if show_title:
-        specs.append((unit, "label", tw_))
+        specs.append((unit, "label", tw_, None, True))
     layout_add(name, (bx, by, d, d), "circle", group=group, text=specs,
                ambient_px=math.pi * d * HAIRLINE_W * HAIRLINE_AMB / 255 + amb_text_px(sample, vrole),
                tap=("circle", bx + d / 2, by + d / 2, max(d, TAP_MIN) / 2))
@@ -1626,11 +1635,12 @@ def slot_ring(x, sid, name, display, radius, kind, width=RING_W, a0=RING_START, 
 
 
 # ---- Alarm badge -------------------------------------------------------------------------------------------------------------
-def alarm_badge(x, sid, cx, cy, size=42, filled=True, group=None):
+def alarm_badge(x, sid, cx, cy, size=42, filled=True, group=None, blink=False):
     """The alarm badge slot: a warning triangle in the level colour with a dark exclamation mark while any alarm level 1..4 is up (default
     provider: FieldTick Status); [filled]=False draws an outline triangle instead. Any other provider shows its own icon or short text,
     an empty slot shows nothing. The visual is [size] px (at least 36) centred on ([cx], [cy]); the slot, and so the tap area, is expanded to
-    TAP_MIN px square around it. Accepts every complication type."""
+    TAP_MIN px square around it. Accepts every complication type. [blink]=True makes the triangle pulse once a second while the alarm is up
+    (interactive only: a static, dimmer triangle stays in ambient mode)."""
     assert size >= 36, "an alarm badge is at least 36 px"
     bw = bh = round(size)
     bx, by = round(cx - bw / 2), round(cy - bh / 2)
@@ -1660,7 +1670,11 @@ def alarm_badge(x, sid, cx, cy, size=42, filled=True, group=None):
                     ink = colour
                 line(x, m, bh * 0.42, m, bh * 0.66, ink, 4, "ROUND")
                 x.add(f'<Ellipse x="{f(m - 2.4)}" y="{f(bh * 0.74)}" width="4.8" height="4.8"><Fill color="{ink}"/></Ellipse>')
-            part_draw(x, "badge", shapes, ambient_alpha=150, box=(ox, oy, bw, bh))
+            if blink:
+                part_draw(x, "badge", shapes, ambient_alpha=0, box=(ox, oy, bw, bh), blink=True)
+                part_draw(x, "badge_ambient", shapes, alpha=0, ambient_alpha=150, box=(ox, oy, bw, bh))
+            else:
+                part_draw(x, "badge", shapes, ambient_alpha=150, box=(ox, oy, bw, bh))
         x.open("<Condition>")
         x.open("<Expressions>")
         x.add(f'<Expression name="lv"><![CDATA[{LEVEL_RANGE}]]></Expression>')

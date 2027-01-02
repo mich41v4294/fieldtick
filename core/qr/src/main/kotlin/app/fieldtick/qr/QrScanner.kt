@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -74,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.fieldtick.android.isGranted
@@ -156,6 +158,21 @@ fun QrScannerScreen(
                     ScanVerdict.Ignore -> Unit
                 }
             }
+        }
+    }
+
+    // The screen is black whatever the app theme is: light status-bar icons, or the clock vanishes on a light theme.
+    val statusBarActivity = LocalActivity.current
+    val statusBarView = LocalView.current
+    DisposableEffect(statusBarActivity) {
+        val window = statusBarActivity?.window
+        if (window == null) {
+            onDispose { }
+        } else {
+            val controller = WindowCompat.getInsetsController(window, statusBarView)
+            val wasLight = controller.isAppearanceLightStatusBars
+            controller.isAppearanceLightStatusBars = false
+            onDispose { controller.isAppearanceLightStatusBars = wasLight }
         }
     }
 

@@ -7,7 +7,6 @@ import android.os.Handler
 import android.view.PixelCopy
 import org.robolectric.Robolectric
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Looper
 import android.view.View

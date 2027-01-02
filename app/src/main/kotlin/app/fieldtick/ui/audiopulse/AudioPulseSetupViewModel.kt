@@ -26,7 +26,6 @@ import app.fieldtick.audiopulse.ui.InputOption
 import app.fieldtick.audiopulse.ui.InputOptionKind
 import app.fieldtick.audiopulse.ui.LiveUi
 import app.fieldtick.audiopulse.ui.MicPermission
-import app.fieldtick.audiopulse.ui.PhaPeakUi
 import app.fieldtick.audiopulse.ui.PhaUi
 import app.fieldtick.detector.DetectorConfigStore
 import app.fieldtick.model.coroutines.runCatchingCancellable

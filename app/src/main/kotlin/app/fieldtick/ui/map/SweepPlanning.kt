@@ -6,7 +6,6 @@ import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.coverage.SweepMode
 import app.fieldtick.model.coverage.SweepPlan
 import app.fieldtick.model.coverage.SweepPlanCodec
-import app.fieldtick.model.coverage.SweepPlanner
 import app.fieldtick.model.coverage.SweepProgress
 import app.fieldtick.model.coverage.SweepResult
 import app.fieldtick.model.terrain.DemGrid

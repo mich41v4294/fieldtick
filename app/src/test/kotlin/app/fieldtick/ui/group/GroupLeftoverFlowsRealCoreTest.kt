@@ -7,7 +7,6 @@ import app.fieldtick.data.coverage.ProposalEffect
 import app.fieldtick.data.coverage.ProposalMemory
 import app.fieldtick.data.coverage.SweepProposalTracker
 import app.fieldtick.data.db.Find
-import app.fieldtick.group.FindSnapshot
 import app.fieldtick.group.Group
 import app.fieldtick.group.Outing
 import app.fieldtick.group.Scenario

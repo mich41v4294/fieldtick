@@ -111,6 +111,7 @@ class FtComponentsScreenshotTest {
     @Test fun modal_sheet_dark() = shootContent("modal_sheet_dark", dark) { SampleSheet() }
 
     @Test fun rows_largefont() = shoot("rows_largefont", 0, fontScale = 1.6f)
+    @Test fun rows_font200() = shoot("rows_font200", 0, fontScale = 2f)
     @Test fun feedback_largefont() = shoot("feedback_largefont", 1, fontScale = 1.6f)
     @Test fun rows_glove() = shoot("rows_glove", 0, DisplayConfig(dynamicColor = false, gloveMode = true))
     @Test fun rows_sunlight() = shoot("rows_sunlight", 0, DisplayConfig(dynamicColor = false, sunlightMode = true))
@@ -125,6 +126,8 @@ class FtComponentsScreenshotTest {
     @Test fun misc_sunlight() = shoot("misc_sunlight", 3, DisplayConfig(dynamicColor = false, sunlightMode = true))
     @Test fun misc_glove() = shoot("misc_glove", 3, DisplayConfig(dynamicColor = false, gloveMode = true))
     @Test fun misc_largefont() = shoot("misc_largefont", 3, fontScale = 1.6f)
+    // Tiles, action row and avatars at the largest system font.
+    @Test fun misc_font200() = shoot("misc_font200", 3, fontScale = 2f)
     @Test fun tokens_light() = shoot("tokens_light", 4)
     @Test fun tokens_dark() = shoot("tokens_dark", 4, dark)
     @Test fun tokens_sunlight() = shoot("tokens_sunlight", 4, DisplayConfig(dynamicColor = false, sunlightMode = true))

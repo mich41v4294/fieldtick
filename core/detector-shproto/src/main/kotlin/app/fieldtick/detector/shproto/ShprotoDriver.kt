@@ -17,7 +17,6 @@ import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorSpectrum
 import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
 import app.fieldtick.detector.DiagnosticKeys
 import app.fieldtick.detector.DiagnosticSection

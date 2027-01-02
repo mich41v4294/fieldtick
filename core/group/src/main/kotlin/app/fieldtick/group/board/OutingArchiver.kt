@@ -13,10 +13,6 @@ import app.fieldtick.model.board.ArchivedMember
 import app.fieldtick.model.board.ArchivedTrack
 import app.fieldtick.model.board.OutingArchive
 import app.fieldtick.model.coverage.CoverageGrid
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** The viewer's own Private find of an outing (on-screen only, see [OutingArchive.viewerPrivateFinds]). */
 data class ViewerFind(val uuid: String, val tMs: Long, val lat: Double?, val lon: Double?, val name: String, val doseMicroSvH: Double, val ratio: Double?)

@@ -42,4 +42,13 @@ class MapLayerResourcesTest {
         val description = app.getString(R.string.ft_map_lidar_description)
         assertThat(description).contains("GURS Slovenia")
     }
+
+    @Test
+    fun protectedAreasAttributionNamesAopkAndTheLicence() {
+        val app: Application = ApplicationProvider.getApplicationContext()
+        val attribution = app.getString(R.string.ft_protected_attribution)
+        assertThat(attribution).contains("AOPK")
+        assertThat(attribution).contains("CC BY 4.0")
+        assertThat(app.getString(R.string.ft_protected_layer_description)).contains("Natura 2000")
+    }
 }

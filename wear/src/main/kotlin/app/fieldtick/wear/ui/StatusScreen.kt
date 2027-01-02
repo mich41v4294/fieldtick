@@ -61,7 +61,6 @@ import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.fieldtick.android.isGranted
-import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.wear.AlarmCenter

@@ -86,6 +86,7 @@ internal fun FtGallery(page: Int = 0) {
                 7 -> {
                     item { GalleryInputs() }
                     item { GalleryChoices() }
+                    item { GalleryTimeline() }
                     item { GalleryActions() }
                 }
                 8 -> item { GalleryCharts() }

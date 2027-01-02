@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material3.BadgedBox
@@ -57,6 +59,26 @@ private fun Wrap(content: @Composable () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(FtSpacing.s),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) { content() }
+}
+
+/** FtTimeline: the full form (a sheet row) and the compact floating pill, with a close control. */
+@Composable
+internal fun GalleryTimeline() {
+    val stops = listOf(
+        FtTimelineStop("1876\u20131880", "Military survey"),
+        FtTimelineStop("1953", "Orthophoto"),
+        FtTimelineStop("1988", "Orthophoto"),
+        FtTimelineStop("2003", "Orthophoto"),
+        FtTimelineStop("2015", "Orthophoto"),
+    )
+    var selected by remember { mutableIntStateOf(1) }
+    FtSection(header = "Timeline", supporting = "Discrete stops: tap a chip, drag the scrubber, or adjust with TalkBack. The compact form floats over the map.") {
+        FtTimeline(stops, selected, { selected = it }, title = "Imagery year")
+        FtTimeline(
+            stops, selected, { selected = it }, compact = true, title = "Imagery year",
+            trailing = { FtIconButton(Icons.Rounded.Close, "Close", onClick = {}) },
+        )
+    }
 }
 
 @Composable
@@ -189,7 +211,7 @@ internal fun GalleryLabelsAndMisc() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             FtValueTile("12 345", "Counts per second", Modifier.weight(1f))
-            FtValueTile("2.4", "× background", Modifier.weight(1f), tones = ftToneColors(FtTone.Warn), onInfo = {})
+            FtValueTile("2.4", "×\u00A0bg", Modifier.weight(1f), tones = ftToneColors(FtTone.Warn), onInfo = {})
             FtValueTile("1.5x", "Exaggeration", Modifier.weight(1f), labelLines = 1)
         }
     }
@@ -205,6 +227,16 @@ internal fun GalleryLabelsAndMisc() {
     FtRowGroup(header = "Content rows") {
         row { FtContentRow(shapes = it, title = { Text("Static content, no click") }, supporting = { Text("Supporting line") }) }
         row { FtContentRow(shapes = it, leading = { FtRowIcon(Icons.Rounded.Download) }, trailing = { FtStatusChip("Ok", FtTone.Ok) }, title = { Text("With icon and trailing chip") }) }
+    }
+    FtSection(header = "Action row", supporting = "FtActionRow: badge, text and action buttons; from a font scale of 1.5 the buttons move below the text.") {
+        FtActionRow(
+            leading = { FtShapeIcon(Icons.Rounded.Download, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.secondaryContainer) },
+            supporting = { Text("Every sample with time, position, μSv/h and cps") },
+            actions = {
+                FtIconButton(Icons.Rounded.Download, "Save CSV spreadsheet", onClick = {})
+                FtIconButton(Icons.Rounded.Share, "Share CSV spreadsheet", onClick = {})
+            },
+        ) { Text("CSV spreadsheet") }
     }
     FtSection(header = "Loading box") {
         FtLoadingBox(Modifier.height(120.dp), message = "Loading records")

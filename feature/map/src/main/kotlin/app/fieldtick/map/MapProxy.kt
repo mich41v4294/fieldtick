@@ -4,6 +4,8 @@ import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.geology.GeologyTiles
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.PackActivity
+import app.fieldtick.map.reproject.ReprojectedTileService
+import app.fieldtick.map.protectedareas.ProtectedAreaSource
 import app.fieldtick.net.RequestPacer
 import okhttp3.Call
 import okhttp3.Interceptor
@@ -13,7 +15,6 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
-import java.util.Locale
 
 /**
  * OkHttp application interceptor installed into MapLibre (via `HttpRequestUtil.setOkHttpClient`).
@@ -46,6 +47,9 @@ class MapProxy(
     private val fallbackAllowed: () -> Boolean = {
         !PackActivity.active || OfflineProviderTermsRegistry.allowsOfflineCaching(TileProvider.FREEMAP_SK)
     },
+    /** Client for the source tiles of reprojected maps; the app passes one with the per-host pacer always on. */
+    private val reprojectUpstream: Call.Factory = upstream,
+    private val reprojectCodec: TileCodec = AndroidTileCodec,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : Interceptor {
 
@@ -55,6 +59,7 @@ class MapProxy(
         data class OfmSprite(val upstreamId: String, val spriteId: String?, val suffix: String) : Route
         data class LidarTile(val provider: LidarProvider, val z: Int, val x: Int, val y: Int) : Route
         data class LayerTile(val provider: MapLayerProvider, val z: Int, val x: Int, val y: Int) : Route
+        data class ReprojectedTile(val id: String, val source: HistoricTileSource.ReprojectedWmts, val z: Int, val x: Int, val y: Int) : Route
         data class Upstream(val url: String) : Route
         data class NotFound(val why: String) : Route
     }
@@ -62,6 +67,7 @@ class MapProxy(
     private class Cached(val value: String, val atMs: Long)
 
     private val lock = Any()
+    private val reprojected by lazy { ReprojectedTileService(reprojectUpstream, reprojectCodec) }
     private var tileTemplate: Cached? = null
     private val upstreamStyles = HashMap<String, Cached>()
 
@@ -85,6 +91,7 @@ class MapProxy(
             is Route.OfmTile -> proceedOfmTile(chain, req, r)
             is Route.LidarTile -> proceedLidarTile(chain, req, r)
             is Route.LayerTile -> proceedLayerTile(chain, req, r)
+            is Route.ReprojectedTile -> serveReprojected(req, r)
             is Route.OfmSprite -> {
                 val spriteBase = StyleComposer.spriteBase(upstreamStyle(r.upstreamId), r.spriteId)
                     ?.takeIf { it.startsWith("$OFM_UPSTREAM/") }
@@ -186,6 +193,25 @@ class MapProxy(
             .removeHeader("Content-Encoding")
             .header("Content-Type", mime.toString())
             .body(body.toResponseBody(mime))
+            .build()
+    }
+
+    /**
+     * A tile of a map that the source publishes only in another projection, warped on the device. Always a 200 PNG: areas
+     * without source data (or whose source tile failed) are transparent. Tiles built from failed source tiles live only
+     * 30 s in MapLibre's cache, so they are asked for again soon.
+     */
+    private fun serveReprojected(req: Request, route: Route.ReprojectedTile): Response {
+        val tile = reprojected.tile(route.id, route.source, route.z, route.x, route.y)
+        val body = tile.png ?: TRANSPARENT_PNG
+        return Response.Builder()
+            .request(req)
+            .protocol(Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .header("Content-Type", PNG.toString())
+            .header("Cache-Control", if (tile.complete) "max-age=2592000" else "max-age=30")
+            .body(body.toResponseBody(PNG))
             .build()
     }
 
@@ -390,7 +416,7 @@ class MapProxy(
         }
 
         /** Pure routing of a virtual path (no I/O). */
-        fun route(encodedPath: String): Route {
+        fun route(encodedPath: String, historic: List<HistoricEpoch> = HistoricImagery.EPOCHS): Route {
             val path = encodedPath.removePrefix("/")
             val seg = path.split('/')
             fun zxy(from: Int, ext: String?): Triple<Int, Int, Int>? {
@@ -466,6 +492,33 @@ class MapProxy(
                         if (z in GeologyTiles.MIN_ZOOM..GeologyTiles.MAX_ZOOM) Route.Upstream("${GeologyTiles.UPSTREAM}/$z/$x/$y.png") else null
                     } ?: Route.NotFound("geology")
                 } else Route.NotFound("geology")
+                // Historic imagery (timeline layer): only the catalogue's own epochs, inside their zoom range and coverage.
+                "historic" -> {
+                    val epoch = HistoricImagery.byId(seg.getOrNull(1), historic)
+                    if (epoch == null) Route.NotFound("historic")
+                    else if (epoch.source is HistoricTileSource.ReprojectedWmts) {
+                        val source = epoch.source
+                        // Warped on the device; the output version segment is part of the URL (MapLibre's cache key).
+                        if (seg.getOrNull(2) != HistoricTileSource.ReprojectedWmts.OUTPUT_VERSION) Route.NotFound("historic version")
+                        else zxy(3, ".${source.extension}")?.let { (z, x, y) ->
+                            if (z in source.minZoom..source.maxZoom && epoch.covers(WebMercator.tileBounds(z, x, y))) {
+                                Route.ReprojectedTile(epoch.id, source, z, x, y)
+                            } else Route.NotFound("outside historic coverage")
+                        } ?: Route.NotFound("historic")
+                    } else zxy(2, ".${epoch.source.extension}")?.let { (z, x, y) ->
+                        if (z in epoch.source.minZoom..epoch.source.maxZoom && epoch.covers(WebMercator.tileBounds(z, x, y))) {
+                            Route.Upstream(epoch.source.tileUrl(z, x, y))
+                        } else Route.NotFound("outside historic coverage")
+                    } ?: Route.NotFound("historic")
+                }
+                // Czech protected areas (AOPK ČR WMS); only requested while the layer is on, and only inside the CZ box.
+                "protected" -> ProtectedAreaSource.byId(seg.getOrNull(1))?.let { source ->
+                    zxy(2, ".png")?.let { (z, x, y) ->
+                        if (z in ProtectedAreaSource.MIN_ZOOM..ProtectedAreaSource.MAX_ZOOM &&
+                            WebMercator.tileBounds(z, x, y).intersects(StyleComposer.CZ_COVERAGE)
+                        ) Route.Upstream(source.tileUrl(z, x, y)) else Route.NotFound("outside protected-area coverage")
+                    }
+                } ?: Route.NotFound("protected")
                 "dem" -> zxy(1, ".png")?.let { (z, x, y) ->
                     if (z <= StyleComposer.DEM_MAX_ZOOM) Route.Upstream("$DEM_UPSTREAM/$z/$x/$y.png") else null
                 } ?: Route.NotFound("dem")
@@ -482,16 +535,6 @@ class MapProxy(
         }
 
         /** WMS 1.3.0 GetMap for slippy tile z/x/y in EPSG:3857 (axis order x,y for projected CRS). */
-        fun skWmsUrl(z: Int, x: Int, y: Int): String {
-            val size = WebMercator.CIRCUMFERENCE_M / (1L shl z)
-            val origin = WebMercator.CIRCUMFERENCE_M / 2
-            val minX = -origin + x * size
-            val maxX = minX + size
-            val maxY = origin - y * size
-            val minY = maxY - size
-            fun f(v: Double) = String.format(Locale.ROOT, "%.3f", v)
-            return "$SK_WMS?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=1&STYLES=&CRS=EPSG:3857" +
-                "&BBOX=${f(minX)},${f(minY)},${f(maxX)},${f(maxY)}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg"
-        }
+        fun skWmsUrl(z: Int, x: Int, y: Int): String = WmsTileUrl.build(SK_WMS, "1", z, x, y, "image/jpeg")
     }
 }

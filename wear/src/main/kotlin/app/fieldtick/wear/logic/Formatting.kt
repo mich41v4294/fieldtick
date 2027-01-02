@@ -2,7 +2,6 @@ package app.fieldtick.wear.logic
 
 import app.fieldtick.model.UnitFormat
 import java.util.Locale
-import kotlin.math.abs
 
 /** Number formatting for the watch. Locale-aware (Czech/Slovak use a decimal comma). */
 object Fmt {

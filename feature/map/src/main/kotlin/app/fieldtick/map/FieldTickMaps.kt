@@ -44,9 +44,11 @@ object FieldTickMaps {
             val upstream = base.newBuilder().addInterceptor(PoliteHostInterceptor(isActive = { PackActivity.active })).build()
             // MapLibre puts its own User-Agent on every request; the shared interceptor keeps a UA a request already
             // names, so drop MapLibre's first (index 0, before it): tile servers must see the FieldTick UA.
+            // Source tiles of reprojected maps (historic CENIA WMTS) are always paced, panning included: one warped tile needs several.
+            val paced = base.newBuilder().addInterceptor(PoliteHostInterceptor(isActive = { true })).build()
             val mapClient = base.newBuilder()
                 .apply { interceptors().add(0, DropUserAgentInterceptor) }
-                .addInterceptor(MapProxy(upstream = upstream))
+                .addInterceptor(MapProxy(upstream = upstream, reprojectUpstream = paced))
                 .build()
             HttpRequestUtil.setOkHttpClient(mapClient)
             OfflineManager.getInstance(app).setMaximumAmbientCacheSize(

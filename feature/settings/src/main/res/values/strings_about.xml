@@ -16,6 +16,7 @@
     <string name="about_use_geonames">Offline place search (places, mountains, mines)</string>
     <string name="about_use_photon">Online place search</string>
     <string name="about_use_community_zhava">Community radiation map, read-only</string>
+    <string name="about_use_community_bfs">German ambient dose-rate probes (BfS)</string>
     <string name="about_use_community_safecast">Volunteer radiation measurements worldwide</string>
     <string name="about_use_satellite_global">Global satellite imagery</string>
     <string name="about_use_tourist">Tourist map layer: trails, contours, points of interest</string>

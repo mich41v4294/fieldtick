@@ -3,6 +3,8 @@ package app.fieldtick.sessions.ui
 import android.content.ClipData
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.fieldtick.designsystem.FtActionRow
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.designsystem.FtSize
 import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.foundation.clickable
@@ -173,37 +175,30 @@ fun ExportSheetContent(
         for (f in SessionExportFormat.entries) {
             val i = info(f)
             val enabled = (hasTrack || !f.needsTrack()) && exporting == null && !trimBlocked
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(44.dp)) {
-                    Icon(i.icon, null, Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                }
-                Spacer(Modifier.size(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(i.title), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        if (!hasTrack && f.needsTrack()) stringResource(R.string.st_needs_gps) else stringResource(i.desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (exporting == f) {
-                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FtLoadingIndicator(size = FtSize.iconSmall)
-                            Text(stringResource(R.string.st_exporting), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            FtActionRow(
+                leading = { FtShapeIcon(i.icon, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer) },
+                supporting = {
+                    Column {
+                        Text(if (!hasTrack && f.needsTrack()) stringResource(R.string.st_needs_gps) else stringResource(i.desc))
+                        if (exporting == f) {
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FtLoadingIndicator(size = FtSize.iconSmall)
+                                Text(stringResource(R.string.st_exporting), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
-                }
-                FtIconButton(Icons.Rounded.Download, stringResource(R.string.st_export_save) + " " + stringResource(i.title), onClick = { onExport(f, ExportTarget.SAVE, trimState.choice) }, enabled = enabled)
-                FtIconButton(
-                    icon = Icons.Rounded.IosShare,
-                    label = stringResource(R.string.st_export_share) + " " + stringResource(i.title),
-                    onClick = { onExport(f, ExportTarget.SHARE, trimState.choice) },
-                    enabled = enabled,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(),
-                )
-            }
+                },
+                actions = {
+                    FtIconButton(Icons.Rounded.Download, stringResource(R.string.st_export_save) + " " + stringResource(i.title), onClick = { onExport(f, ExportTarget.SAVE, trimState.choice) }, enabled = enabled)
+                    FtIconButton(
+                        icon = Icons.Rounded.IosShare,
+                        label = stringResource(R.string.st_export_share) + " " + stringResource(i.title),
+                        onClick = { onExport(f, ExportTarget.SHARE, trimState.choice) },
+                        enabled = enabled,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(),
+                    )
+                },
+            ) { Text(stringResource(i.title)) }
         }
     }
 }

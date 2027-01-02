@@ -304,6 +304,7 @@ dependencies {
     implementation(project(":feature:community"))
     implementation(project(":feature:zhava"))
     implementation(project(":feature:safecast"))
+    implementation(project(":feature:bfs"))
     // ---- records (sessions / finds / rocks / spectrum routes in app.fieldtick.ui.records) ----
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
@@ -363,6 +364,7 @@ dependencies {
     testImplementation(project(":core:detector-testkit"))
     testImplementation(testFixtures(project(":core:group")))
     testImplementation(testFixtures(project(":core:prefs")))
+    testImplementation(testFixtures(project(":core:designsystem")))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

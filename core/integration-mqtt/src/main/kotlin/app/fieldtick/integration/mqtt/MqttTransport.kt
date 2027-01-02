@@ -8,7 +8,6 @@ import com.hivemq.client.mqtt.mqtt3.Mqtt3AsyncClient
 import com.hivemq.client.mqtt.mqtt5.Mqtt5AsyncClient
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
-import java.security.cert.X509Certificate
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.ManagerFactoryParameters
 import javax.net.ssl.TrustManagerFactory

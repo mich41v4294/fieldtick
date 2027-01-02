@@ -7,7 +7,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.detector.linegeiger.GeigerTube
-import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerConfigRepository
 import app.fieldtick.detector.linegeiger.LineGeigerPreset
 import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig

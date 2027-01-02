@@ -23,7 +23,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.model.FindVisibility
 import app.fieldtick.designsystem.FieldTickTheme
@@ -33,7 +32,6 @@ import app.fieldtick.live.LiveScreen
 import app.fieldtick.live.LocalLiveDockedHeight
 import app.fieldtick.live.LocalLiveSnackbarHeight
 import app.fieldtick.live.LiveUiState
-import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.sessions.model.VoiceRecorderUi
 import app.fieldtick.sessions.model.VoiceUiState

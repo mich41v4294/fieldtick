@@ -461,6 +461,7 @@ val HexagonShape: Shape = GenericShape { size, _ ->
 fun MarkerShape.shape(): Shape = when (this) {
     MarkerShape.DIAMOND -> DiamondShape
     MarkerShape.HEXAGON -> HexagonShape
+    MarkerShape.SQUARE -> RoundedCornerShape(22)
 }
 
 

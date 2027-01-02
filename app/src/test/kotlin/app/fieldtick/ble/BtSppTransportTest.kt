@@ -6,7 +6,6 @@ import app.fieldtick.detector.Channel
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DriverEnvironment
-import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.linegeiger.LineGeigerConfig

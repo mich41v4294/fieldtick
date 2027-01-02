@@ -123,4 +123,10 @@ class GeoTest {
         // The same projection round-trips through the scale it exposes.
         assertThat(p.lon(p.x(14.5))).isWithin(1e-9).of(14.5)
     }
+
+    @Test fun `a non-finite bearing difference folds to zero instead of NaN`() {
+        assertThat(Geo.relativeDeg(Double.NaN, 10.0)).isEqualTo(0.0)
+        assertThat(Geo.relativeDeg(10.0, Double.POSITIVE_INFINITY)).isEqualTo(0.0)
+        assertThat(Geo.relativeDeg(350.0, 10.0)).isEqualTo(-20.0)
+    }
 }

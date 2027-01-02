@@ -2,7 +2,6 @@ package app.fieldtick.model.terrain
 
 import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.GeoPoint
-import app.fieldtick.geo.LocalProjection
 import kotlin.math.floor
 import kotlin.math.min
 

@@ -3,6 +3,7 @@
 package app.fieldtick.designsystem
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -21,11 +23,11 @@ import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
@@ -38,13 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 
 // ---------------------------------------------------------------------------------------------
@@ -301,6 +301,52 @@ fun FtContentRow(
         content = title,
     )
 }
+
+/**
+ * A row of a sheet or card that ends in one or more action buttons (save, share, ...): [leading] badge, [title],
+ * optional [supporting] lines and [actions]. Unlike [FtContentRow] the text never gets only what the buttons leave:
+ * from a font scale of [StackActionsAtFontScale] the [actions] move below the text (end-aligned) and the title and
+ * supporting lines use the full width.
+ */
+@Composable
+fun FtActionRow(
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    supporting: (@Composable () -> Unit)? = null,
+    actions: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+) {
+    val stacked = LocalDensity.current.fontScale >= StackActionsAtFontScale
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = FtSpacing.l, vertical = FtSpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FtSpacing.m),
+    ) {
+        leading?.invoke()
+        if (stacked) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FtSpacing.xs)) {
+                ActionRowText(title, supporting)
+                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) { actions() }
+            }
+        } else {
+            Box(Modifier.weight(1f)) { ActionRowText(title, supporting) }
+            Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+        }
+    }
+}
+
+@Composable
+private fun ActionRowText(title: @Composable () -> Unit, supporting: (@Composable () -> Unit)?) {
+    Column {
+        ProvideTextStyle(MaterialTheme.typography.titleSmall) { title() }
+        if (supporting != null) {
+            ProvideTextStyle(MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)) { supporting() }
+        }
+    }
+}
+
+/** Font scale from which [FtActionRow] puts its actions under the text. */
+const val StackActionsAtFontScale = 1.5f
 
 /** Toggle rows keep the normal container when checked; the switch or radio already shows the state. */
 @Composable

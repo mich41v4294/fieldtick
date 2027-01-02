@@ -74,6 +74,44 @@ Radiation hint: a keyword match on unit name, lithology and description (granite
 uranium/thorium minerals, plus Czech/Slovak terms) adds the neutral line "Rock of this kind often has elevated natural
 radioactivity. Only a measurement tells." It never states a level.
 
+## Protected areas overlay (Czechia)
+
+Research checked on **2027-01-01**. A separate switch under Layers › Prospecting › Protected areas (off by default); like geology it is
+not a `MapLayerProvider` kind: `ProtectedAreasMapPlugin` installs two raster layers below relief and FieldTick's own content.
+
+| Source | Service | Licence / credit |
+|---|---|---|
+| Specially protected areas (national parks, CHKO, small-scale areas) | AOPK ČR WMS `https://gis.nature.cz/arcgis/services/UzemniOchrana/ChranUzemi/MapServer/WMSServer`, layers 1 (large-scale) and 7 (small-scale polygons) | Capabilities: Fees "no fees", AccessConstraints "Licence Creative Commons CC BY 4.0". Credit `© AOPK ČR (CC BY 4.0)`. |
+| Natura 2000 (EVL, bird areas) | AOPK ČR WMS `https://gis.nature.cz/arcgis/services/UzemniOchrana/Natura2000/MapServer/WMSServer`, layers 1 (EVL) and 2 (PO) | The capabilities state no constraints; AOPK's open-data service states all its data are CC BY 4.0 (<https://data.nature.cz/>). Same credit. |
+
+The capabilities list EPSG:4326/5514 only, but both services answer EPSG:3857 GetMap (transparent PNG), so tiles use the same
+Web Mercator bbox as the other WMS sources. Tiles are requested from z7 (over-zoomed past z17) and only inside the Czech box; they are not
+part of offline regions or packs. There is no tap-to-identify (the bespoke geology card is the only such pattern).
+
+## BfS ODL dose-rate probes (community layer)
+
+Researched **2027-01-02**. A community source like Žhavá místa and Safecast (`feature/bfs`, registered in `CommunitySources`), off by
+default, read-only, points only (no history, routes or search).
+
+| Item | Value |
+|---|---|
+| Endpoint | WFS 2.0 `https://www.imis.bfs.de/ogc/opendata/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=opendata:odlinfo_odl_1h_latest&outputFormat=application/json&srsName=EPSG:4326&bbox=S,W,N,E,urn:ogc:def:crs:EPSG::4326` (about 1,700 probes, one GeoJSON feature each) |
+| bbox | **Latitude first** (`south,west,north,east`) with the `urn:ogc:def:crs:EPSG::4326` suffix; checked live (a box around Waldsassen returned the three probes inside it). GeoJSON coordinates in the answer are `[lon, lat]`. |
+| Properties used | `id` ("DEZ3181"; the digits are the record id), `name`, `plz`, `site_status` (1 = in operation), `height_above_sea`, `start_measure`/`end_measure` (UTC), `value`, `value_cosmic`, `value_terrestrial`, `unit` (µSv/h), `validated` (1 validated, 2 not yet), `duration` |
+| Use in FieldTick | Only while the layer is on and the map has settled, zoom 7 and closer, one request per quantised grid box (web-mercator tiles at z5-8, `RequestGate` 1 in flight, 2 s apart, back-off on errors), cached one hour because the values are hourly, never polled in the background. A tap is answered from the loaded feature, no request. |
+| Display | Marker colour from the app's own dose palette; probes with `site_status` other than 1 grey; `validated` = 2 flagged "Not yet validated". Footer notes that the BfS changed the dose-rate calculation on 2025-07-01 (slightly higher values). |
+
+**Licence (confirmed at policy level, 2027-01-02).** The BfS geoportal terms of use (<https://www.imis.bfs.de/geoportal/resources/sitepolicy.html>)
+state that the BfS publishes its geodata under the "Datenlizenz Deutschland - Namensnennung - Version 2.0" and name the
+"Verordnung zur Festlegung der Nutzungsbestimmungen für die Bereitstellung von Geodaten des Bundes" (GeoNutzV): "Sämtliche im
+Geoportal verfügbaren Daten des BfS werden dementsprechend unter freien Datenlizenzen veröffentlicht." The ODL data-interface page
+(<https://odlinfo.bfs.de/ODL/DE/service/datenschnittstelle/datenschnittstelle_node.html>) points to those terms, states no rate limit,
+and announces the calculation change ("Zum 01.07.2025 haben wir die Methode zur Berechnung der ODL-Werte geändert"). The per-dataset
+metadata record of `odlinfo_odl_1h_latest` was not opened, and the WFS GetCapabilities carries `AccessConstraints: NONE`, `Fees: NONE` and
+no licence text, so the confirmation rests on the site-wide policy; check the dataset's own metadata before a release. Credit shown
+in the map attribution bar and the detail sheet: "© Bundesamt für Strahlenschutz (BfS), Datenlizenz Deutschland – Namensnennung – Version 2.0",
+linked to <https://odlinfo.bfs.de>. Licence text: <https://www.govdata.de/dl-de/by-2-0>. No BfS logo is used.
+
 ## Offline style behavior
 
 `MapProxy.styleUrl` accepts a `MapLayerSelection`. Offline region definitions add `offline=1`; style
@@ -101,3 +139,32 @@ track features, secure GPX parsing, GeoJSON parsing, and a generic GeoJSON outpu
 map-overlay plugin contract. The provider registry above contains no user-content or mining-specific
 records. Final integration should connect the generic import model and UI to this parser/output path
 rather than creating a second mining-only map implementation.
+
+## Historic imagery (timeline layer)
+
+Researched 2027-01-01. The layer is a switch under Layers › Base map › Historic imagery (off by default) with a timeline of
+years; the catalogue is `HistoricSources` (feature/map), tiles go through the map proxy route `historic/<id>/{z}/{x}/{y}`, which
+allows only catalogue epochs. Web Mercator services are forwarded; national-CRS WMTS (EPSG:5514) are warped on the device (below).
+
+**Shipped**
+
+| Source | Years | Licence |
+|---|---|---|
+| ČÚZK archival orthophoto, WMS `geoportal.cuzk.gov.cz/geoserver/wms_ortofoto_archiv/wms`, one layer per year | 1998-2023, each year only over part of Czechia (footprints baked in; 1998-2001 black and white) | Open data since 2023-07-01 ("Zásady užívání dat a služeb ZÚ", §1.2 and §7.3: network services free, overload may be blocked); attribution "© ČÚZK" |
+| ČÚZK Ortofoto ČR, WMTS GoogleMapsCompatible `ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM` | current ("Today") | same |
+| CENIA II. vojenské mapování (Second/Franciscan survey), WMTS `gis.cenia.cz/mapcache/II_vojenske_mapovani/wmts`, layer `II_vojenske_mapovani`, EPSG:5514 | 1836-1852, Czech lands, zoom 12-16 | Metadata: access "bez omezení veřejného přístupu", use "žádné podmínky neplatí". Courtesy credit "II. vojenské mapování © CENIA (podklad © VGHMÚř)" |
+| CENIA III. vojenské mapování (Third survey, 1:75 000), WMTS `gis.cenia.cz/mapcache/III_vojenske_mapovani/wmts`, layer `III_vojenske_mapovani`, EPSG:5514 | 1876-1880, Czech lands, zoom 12-15 | same; credit "III. vojenské mapování © CENIA (podklad © VGHMÚř)" |
+| CENIA Historická ortofotomapa, WMTS `gis.cenia.cz/mapcache/ortofotomapa_historicka/wmts`, layer `orto`, EPSG:5514 | mostly 1952-1954 (fill-ins 1937-1970 and 1996), Czech lands, timeline label "1950s", zoom 12-17 | CC BY 4.0. Mandatory credit, verbatim: "Historická ortofotomapa ©CENIA 2010 a ©GEODIS BRNO, spol. s r.o. 2010; Podkladové letecké snímky poskytl VGHMÚř Dobruška, ©MO ČR 2009." |
+
+The three CENIA services publish only the S-JTSK matrix set `jtsk:epsg:5514` (512 px tiles, levels 0-12, corner -925000/-920000; the
+same grid in all three GetCapabilities, `WmtsTileMatrixSet.CENIA_5514`), so they are warped to Web Mercator on the device
+(`:core:geo` `SJtsk`, `feature/map/.../reproject/`). They are `HistoricTileSource.ReprojectedWmts` epochs of the same catalogue; the
+`historic/<id>/r1/{z}/{x}/{y}.png` proxy route hands them to `ReprojectedTileService` (`r1` is the output version: bump it when the
+warp changes, it is part of the MapLibre cache key). The coarse source levels are decimated and show speckle, so they start at
+zoom 12 (the timeline offers them only when zoomed in, with a hint below that). Not part of offline packs.
+
+**Not shipped**
+
+- UJEP Laboratoř geoinformatiky old maps (I.-III. military survey, stable cadastre): no public endpoint, permission needed.
+- ZBGIS Slovakia historical orthophoto: servers answered 503, unverified; retry later.
+- Mapire/Arcanum: paid.

@@ -9,7 +9,7 @@
     <string name="privacy_online_footer">Online funkce se dotazují jen tehdy, když je používáte.</string>
     <string name="privacy_online_search">Online hledání míst</string>
     <string name="privacy_online_search_summary">Odešle text zadaný do vyhledávání na mapě a přibližný střed mapy veřejné službě pro hledání míst.</string>
-    <string name="privacy_layers">Vrstvy Žhavá místa a Safecast</string>
+    <string name="privacy_layers">Vrstvy Žhavá místa, Safecast a BfS</string>
     <string name="privacy_layers_summary">Zapínají a vypínají se v Mapa › Vrstvy. Po zapnutí mapa žádá jejich servery o data o zobrazené oblasti.</string>
     <string name="privacy_group_lan">Hledat přátele v místní síti</string>
     <string name="privacy_group_lan_summary">Skupinový režim se může oznámit v síti Wi-Fi, aby se přátelé poblíž mohli připojit. Obsah je šifrovaný end-to-end.</string>

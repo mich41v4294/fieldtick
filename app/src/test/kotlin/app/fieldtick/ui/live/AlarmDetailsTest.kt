@@ -20,6 +20,11 @@ class AlarmDetailsTest {
         assertThat(AlarmDetails.hasCleared(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 0.3, 1.0, 2.6, cfg, hotspotActive = false)).isTrue()
     }
 
+    @Test fun `a hotspot never quotes a reading at or below background, even while the detector flag is held`() {
+        assertThat(AlarmDetails.hasCleared(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 0.2, 0.7, -3.8, cfg, hotspotActive = true)).isTrue()
+        assertThat(AlarmDetails.hasCleared(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 0.2, 1.0, 0.0, cfg, hotspotActive = true)).isTrue()
+    }
+
     @Test fun `dose rate and relative alarms clear below their own level's limit`() {
         assertThat(AlarmDetails.hasCleared(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 2.0, null, null, cfg)).isTrue()
         assertThat(AlarmDetails.hasCleared(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.0, null, null, cfg)).isFalse()

@@ -13,7 +13,8 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
-// Dependency-free leaf: the cancellation-aware runCatching helper that every module (including the pure-Kotlin leaves) may use.
+// Dependency-free leaf: the cancellation-aware runCatching helper, the shared ExponentialBackoff and the erf maths that
+// every module (including the pure-Kotlin leaves) may use.
 dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.truth)

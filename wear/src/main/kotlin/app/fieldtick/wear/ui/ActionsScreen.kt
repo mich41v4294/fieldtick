@@ -53,8 +53,6 @@ import app.fieldtick.wear.Received
 import app.fieldtick.wear.SendResult
 import app.fieldtick.wear.WatchGuardService
 import app.fieldtick.wear.WatchPrefs
-import app.fieldtick.wear.logic.Freshness
-import app.fieldtick.wear.logic.FreshnessRules
 import app.fieldtick.wearbridge.WatchAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

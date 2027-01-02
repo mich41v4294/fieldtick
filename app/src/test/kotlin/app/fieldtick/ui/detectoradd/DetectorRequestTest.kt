@@ -10,7 +10,6 @@ import app.fieldtick.model.feedback.IssueFacts
 import app.fieldtick.model.feedback.IssueKind
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
-import java.io.File
 import java.net.URI
 import java.net.URLDecoder
 import java.util.concurrent.TimeUnit

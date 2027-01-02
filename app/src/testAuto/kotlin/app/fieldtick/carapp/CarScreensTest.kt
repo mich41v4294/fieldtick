@@ -1,7 +1,6 @@
 package app.fieldtick.carapp
 
 import android.content.Context
-import androidx.car.app.CarContext
 import androidx.car.app.ScreenManager
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
@@ -16,7 +15,6 @@ import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.Trend
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith

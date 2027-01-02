@@ -321,7 +321,7 @@ private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Col
     val err = if (cpsHero) r.cpsErrPct else r.doseRateErrPct
     val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
     val badgeText = if (r.hotspot) {
-        stringResource(R.string.live_hotspot) + (r.sigma?.let { "\u00A0" + LiveFormat.sigma(it) } ?: "")
+        stringResource(R.string.live_hotspot) + (r.sigma?.takeIf { it > 0.0 }?.let { "\u00A0" + LiveFormat.sigma(it) } ?: "")
     } else null
     val density = LocalDensity.current
     val gap = with(density) { 4.dp.toPx() }

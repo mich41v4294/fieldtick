@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         ownLaunch = false
         // A permission can be turned off in the system settings while the app is away: look again, so Live can say so.
-        PermissionWatch.refresh(this)
+        PermissionWatch.refreshAsync(this)
         pipAllowedBySystem.value = PipSupport.systemAllows(this)
         // A survey started in the background (CDM presence, restart) waits for a visible moment to start audio:
         // opening the app is that moment.

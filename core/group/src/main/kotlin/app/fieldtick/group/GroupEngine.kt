@@ -19,10 +19,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -2272,7 +2270,7 @@ class GroupEngine(
             val t = now(); val m = mono()
             val lat = blur(fix.lat); val lon = blur(fix.lon)
             val never = lastFixMs == Long.MIN_VALUE
-            val moved = if (never) Double.MAX_VALUE else distanceM(lastFixLat, lastFixLon, lat, lon)
+            val moved = if (never) Double.MAX_VALUE else app.fieldtick.geo.Geo.distanceM(lastFixLat, lastFixLon, lat, lon)
             val moving = (fix.speedMps ?: 0f) > 0.5f || moved >= config.fixMovingM
             val due = never || (m - lastFixMs >= config.fixMovingMs && moved >= config.fixMovingM) || m - lastFixMs >= config.fixStationaryMs
             val pr = Presence(me, nextHlc(), fix.wallMs, lat, lon, fix.accuracyM, fix.speedMps, fix.bearingDeg, doseMicroSvH, battery, t, detectorLinked, SharingState.ON)
@@ -2293,12 +2291,6 @@ class GroupEngine(
             _presence.value = HashMap(presenceLatest)
             flushProjections()
         }
-    }
-
-    private fun distanceM(la1: Double, lo1: Double, la2: Double, lo2: Double): Double {
-        val dy = (la2 - la1) * app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
-        val dx = (lo2 - lo1) * app.fieldtick.geo.Geo.metersPerDegLon((la1 + la2) / 2)
-        return Math.hypot(dx, dy)
     }
 
     private fun toFindEvent(f: FindSnapshot, s: Long, h: Long): GroupEvent.FindMade {

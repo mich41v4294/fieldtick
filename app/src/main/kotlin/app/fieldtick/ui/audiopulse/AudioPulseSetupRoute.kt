@@ -1,8 +1,6 @@
 package app.fieldtick.ui.audiopulse
 
 import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,7 +16,6 @@ import app.fieldtick.audiopulse.ui.AudioPulseSetupActions
 import app.fieldtick.audiopulse.ui.AudioPulseSetupScreen
 import app.fieldtick.audiopulse.ui.MicPermission
 import app.fieldtick.ui.connect.SurveyPermissions
-import app.fieldtick.ui.connect.findActivity
 
 /** Hosts WP-G's stateless [AudioPulseSetupScreen] with runtime `RECORD_AUDIO` permission handling. */
 @Composable

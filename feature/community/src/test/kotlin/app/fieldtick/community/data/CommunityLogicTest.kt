@@ -123,6 +123,16 @@ class CommunityLogicTest {
     }
 
     @Test
+    fun `only active hides points a source marks as not operating`() {
+        val points = listOf(pt(1), pt(2).copy(obsolete = true))
+        assertThat(points.matching(CommunityFilter())).containsExactly(1L, 2L)
+        assertThat(points.matching(CommunityFilter(onlyActive = true))).containsExactly(1L)
+        assertThat(CommunityFilter(onlyActive = true).activeCount).isEqualTo(1)
+        assertThat(FilterCapabilities.of(points).hasInactive).isTrue()
+        assertThat(FilterCapabilities.of(listOf(pt(1))).hasInactive).isFalse()
+    }
+
+    @Test
     fun `filter capabilities`() {
         val caps = FilterCapabilities.of(
             listOf(pt(1, device = "RadiaCode-110"), pt(2, device = "RadiaCode-103"), pt(3, device = "Raysid", photo = true), pt(4, createdMs = now)),

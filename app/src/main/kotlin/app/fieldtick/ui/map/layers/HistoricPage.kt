@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +47,8 @@ internal class HistoricControls(
     /** Keep the base map's current roads and labels on top of the historic imagery. */
     val roadsOnTop: Boolean = true,
     val onRoadsOnTop: (Boolean) -> Unit = {},
+    /** The oldest year of the epochs in view that need a closer zoom than the map has now (null when none is held back). */
+    val zoomInYear: String? = null,
 ) {
     /** The chosen epoch is not drawn because the view has no imagery of it. */
     val fellBack: Boolean get() = effective != null && chosenId.isNotEmpty() && effective.id != chosenId
@@ -61,7 +65,9 @@ internal class HistoricControls(
             onLive: (Float) -> Unit,
             opacity: Float = prefs.historicOpacity,
         ): HistoricControls {
-            val available = HistoricImagery.availableFor(viewport?.bounds)
+            val inView = HistoricImagery.availableFor(viewport?.bounds)
+            val available = HistoricImagery.atZoom(inView, viewport?.zoom)
+            val held = inView - available.toSet()
             return HistoricControls(
                 enabled = prefs.historic,
                 available = available,
@@ -74,6 +80,7 @@ internal class HistoricControls(
                 onOpacityCommit = { v -> onLive(v); onPrefs { it.copy(historicOpacity = v) } },
                 roadsOnTop = prefs.historicRoads,
                 onRoadsOnTop = { v -> onPrefs { it.copy(historicRoads = v) } },
+                zoomInYear = held.firstOrNull()?.yearFrom?.toString(),
             )
         }
     }
@@ -127,10 +134,12 @@ internal fun HistoricSection(controls: HistoricControls) {
     LayerSwitch(Icons.Rounded.History, stringResource(R.string.ft_hist_title), stringResource(R.string.ft_hist_description), controls.enabled) { controls.onEnabled(it) }
     if (!controls.enabled) return
     val effective = controls.effective
+    val zoomHint = controls.zoomInYear?.let { stringResource(R.string.ft_hist_zoom_hint, it) }
     if (effective == null) {
-        FtEmptyHint(stringResource(R.string.ft_hist_empty), Modifier.padding(start = 58.dp))
+        FtEmptyHint(zoomHint ?: stringResource(R.string.ft_hist_empty), Modifier.padding(start = 58.dp), if (zoomHint != null) Icons.Rounded.ZoomIn else Icons.Rounded.Inbox)
         return
     }
+    zoomHint?.let { FtEmptyHint(it, Modifier.padding(start = 58.dp), Icons.Rounded.ZoomIn) }
     val language = historicLanguage()
     Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = FtSpacing.s), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(FtSpacing.xs)) {
         HistoricTimeline(controls, compact = false)

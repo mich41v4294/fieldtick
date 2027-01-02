@@ -16,6 +16,7 @@
     <string name="about_use_geonames">Hľadanie miest offline (obce, hory, bane)</string>
     <string name="about_use_photon">Hľadanie miest na internete</string>
     <string name="about_use_community_zhava">Komunitná mapa radiácie, len na čítanie</string>
+    <string name="about_use_community_bfs">Nemecké sondy okolitého dávkového príkonu (BfS)</string>
     <string name="about_use_community_safecast">Dobrovoľnícke merania radiácie z celého sveta</string>
     <string name="about_use_satellite_global">Celosvetové satelitné snímky</string>
     <string name="about_use_tourist">Turistická vrstva mapy: trasy, vrstevnice, body záujmu</string>

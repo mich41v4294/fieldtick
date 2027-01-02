@@ -158,28 +158,92 @@ class HistoricImageryTest {
         assertThat(route("/historic/ortho53/$z/$mx/$my.jpg")).isInstanceOf(MapProxy.Route.NotFound::class.java)
     }
 
-    // ---- The disabled military survey entry
+    // ---- The CENIA epochs (EPSG:5514, warped on the device)
 
-    @Test fun `the III military survey is in the data but disabled, and a reprojected source describes its upstream`() {
-        val survey = HistoricSources.ALL.first { it.id == "cenia-iii-vojenske-mapovani" }
-        assertThat(survey.enabled).isFalse()
-        assertThat(HistoricImagery.byId(survey.id)).isNull()
-        assertThat(survey.yearLabel).isEqualTo("1876\u20131880")
-        val src = survey.source as HistoricTileSource.ReprojectedWmts
-        assertThat(src.needsReprojection).isTrue()
-        assertThat(src.tileMatrixSet).isEqualTo("jtsk:epsg:5514")
-        assertThat(src.sourceTileSizePx).isEqualTo(512)
-        assertThat(src.sourceMaxLevel).isEqualTo(12)
-        assertThat(src.upstreamUrl(5, 7, 9)).isEqualTo(
-            "https://gis.cenia.cz/mapcache/III_vojenske_mapovani/wmts/1.0.0/III_vojenske_mapovani/default/jtsk:epsg:5514/5/7/9.jpgpng",
-        )
-        assertThrows(UnsupportedOperationException::class.java) { src.tileUrl(5, 1, 1) }
-        // No route while disabled.
-        assertThat(MapProxy.route("/historic/${survey.id}/8/136/85.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+    private fun shipped(id: String) = HistoricImagery.byId(id)!!
+
+    @Test fun `the military surveys and the historical orthophoto are enabled and reprojected`() {
+        for (id in listOf("cenia-ii-vojenske-mapovani", "cenia-iii-vojenske-mapovani", "cenia-ortofotomapa-historicka")) {
+            val e = shipped(id)
+            assertThat(e.enabled).isTrue()
+            val src = e.source as HistoricTileSource.ReprojectedWmts
+            assertThat(src.needsReprojection).isTrue()
+            assertThat(src.tileMatrixSet).isEqualTo("jtsk:epsg:5514")
+            assertThat(src.sourceCrs).isEqualTo("EPSG:5514")
+            assertThat(src.matrix.tilePx).isEqualTo(512)
+            assertThat(src.matrix.levelCount).isEqualTo(13)
+            assertThat(src.minZoom).isAtLeast(11)
+            assertThat(e.coverage).containsExactly(StyleComposer.CZ_COVERAGE)
+            assertThrows(UnsupportedOperationException::class.java) { src.tileUrl(12, 1, 1) }
+        }
     }
 
-    @Test fun `every shipped epoch is enabled and EPSG 3857`() {
-        assertThat(HistoricImagery.EPOCHS.all { it.enabled && !it.source.needsReprojection }).isTrue()
+    @Test fun `the upstream urls use the layer and level row col order of the services`() {
+        fun url(id: String) = (shipped(id).source as HistoricTileSource.ReprojectedWmts).upstreamUrl(5, 7, 9)
+        assertThat(url("cenia-iii-vojenske-mapovani")).isEqualTo(
+            "https://gis.cenia.cz/mapcache/III_vojenske_mapovani/wmts/1.0.0/III_vojenske_mapovani/default/jtsk:epsg:5514/5/7/9.jpgpng",
+        )
+        assertThat(url("cenia-ii-vojenske-mapovani")).isEqualTo(
+            "https://gis.cenia.cz/mapcache/II_vojenske_mapovani/wmts/1.0.0/II_vojenske_mapovani/default/jtsk:epsg:5514/5/7/9.jpgpng",
+        )
+        assertThat(url("cenia-ortofotomapa-historicka")).isEqualTo(
+            "https://gis.cenia.cz/mapcache/ortofotomapa_historicka/wmts/1.0.0/orto/default/jtsk:epsg:5514/5/7/9.jpgpng",
+        )
+    }
+
+    @Test fun `years, kinds and labels of the CENIA epochs`() {
+        val ii = shipped("cenia-ii-vojenske-mapovani")
+        val iii = shipped("cenia-iii-vojenske-mapovani")
+        val ortho = shipped("cenia-ortofotomapa-historicka")
+        assertThat(ii.yearLabel).isEqualTo("1836\u20131852")
+        assertThat(iii.yearLabel).isEqualTo("1876\u20131880")
+        assertThat(ii.kind).isEqualTo(HistoricKind.MILITARY_SURVEY)
+        assertThat(iii.kind).isEqualTo(HistoricKind.MILITARY_SURVEY)
+        assertThat(ortho.kind).isEqualTo(HistoricKind.ORTHOPHOTO)
+        assertThat(ii.label.resolve("en")).isEqualTo("Military survey")
+        assertThat(ii.label.resolve("cs")).isEqualTo("Vojensk\u00E9 mapov\u00E1n\u00ED")
+        assertThat(ii.label.resolve("sk")).isEqualTo("Vojensk\u00E9 mapovanie")
+        assertThat(ortho.yearLabelIn("en")).isEqualTo("1950s")
+        assertThat(ortho.yearLabelIn("cs")).isEqualTo("50. l\u00E9ta")
+        assertThat(ortho.yearLabelIn("sk")).isEqualTo("50. roky")
+        assertThat(ortho.label.resolve("en")).isEqualTo("Orthophoto")
+        // Oldest first: the surveys, then the 1950s, then the 1998+ archive.
+        val order = HistoricImagery.EPOCHS.map { it.id }
+        assertThat(order.take(4)).containsExactly(
+            "cenia-ii-vojenske-mapovani", "cenia-iii-vojenske-mapovani", "cenia-ortofotomapa-historicka", "cuzk-1998",
+        ).inOrder()
+    }
+
+    @Test fun `the attribution strings are exact`() {
+        assertThat(shipped("cenia-iii-vojenske-mapovani").attribution.en)
+            .isEqualTo("III. vojensk\u00E9 mapov\u00E1n\u00ED \u00A9 CENIA (podklad \u00A9 VGHM\u00DA\u0159)")
+        assertThat(shipped("cenia-ii-vojenske-mapovani").attribution.en)
+            .isEqualTo("II. vojensk\u00E9 mapov\u00E1n\u00ED \u00A9 CENIA (podklad \u00A9 VGHM\u00DA\u0159)")
+        val ortho = shipped("cenia-ortofotomapa-historicka")
+        val credit = "Historick\u00E1 ortofotomapa \u00A9CENIA 2010 a \u00A9GEODIS BRNO, spol. s r.o. 2010; " +
+            "Podkladov\u00E9 leteck\u00E9 sn\u00EDmky poskytl VGHM\u00DA\u0159 Dobru\u0161ka, \u00A9MO \u010CR 2009."
+        assertThat(ortho.attribution.en).isEqualTo(credit)
+        assertThat(ortho.attribution.cs).isEqualTo(credit)
+        assertThat(ortho.attribution.sk).isEqualTo(credit)
+        assertThat(ortho.licence.summary).isEqualTo("CC BY 4.0")
+    }
+
+    @Test fun `epochs are offered only from their minZoom`() {
+        val all = HistoricImagery.EPOCHS
+        val survey = shipped("cenia-iii-vojenske-mapovani")
+        assertThat(HistoricImagery.atZoom(all, 9.0).map { it.id }).doesNotContain(survey.id)
+        assertThat(HistoricImagery.atZoom(all, 9.0).map { it.id }).contains("cuzk-2023")
+        assertThat(HistoricImagery.atZoom(all, 11.4).map { it.id }).doesNotContain(survey.id)
+        assertThat(HistoricImagery.atZoom(all, 11.6).map { it.id }).contains(survey.id)
+        assertThat(HistoricImagery.atZoom(all, 14.0)).isEqualTo(all)
+        assertThat(HistoricImagery.atZoom(all, null)).isEqualTo(all)
+    }
+
+    @Test fun `only epochs in the catalogue are enabled and the rest of them are EPSG 3857`() {
+        assertThat(HistoricSources.ALL.all { it.enabled }).isTrue()
+        assertThat(HistoricImagery.EPOCHS.filter { it.source.needsReprojection }.map { it.id }).containsExactly(
+            "cenia-ii-vojenske-mapovani", "cenia-iii-vojenske-mapovani", "cenia-ortofotomapa-historicka",
+        )
         assertThat(HistoricImagery.EPOCHS.map { it.id }).contains("cuzk-current")
         assertThat(HistoricImagery.EPOCHS.count { it.id.startsWith("cuzk-19") || it.id.startsWith("cuzk-20") }).isEqualTo(26)
     }
@@ -193,7 +257,7 @@ class HistoricImageryTest {
         for (e in epochs) {
             assertThat(e.coverage.all { it.isValid }).isTrue()
             assertThat(e.source.maxZoom).isAtLeast(e.source.minZoom)
-            assertThat(e.source.tileUrl(e.source.minZoom, 0, 0)).startsWith("https://")
+            if (!e.source.needsReprojection) assertThat(e.source.tileUrl(e.source.minZoom, 0, 0)).startsWith("https://")
             assertThat(e.attributionUrl).startsWith("https://")
             assertThat(e.licence.url).startsWith("https://")
             assertThat(e.licence.summary).isNotEmpty()
@@ -208,7 +272,9 @@ class HistoricImageryTest {
             val c = e.coverage.first().center
             val x = app.fieldtick.geo.WebMercator.tileX(c.lon, z)
             val y = app.fieldtick.geo.WebMercator.tileY(c.lat, z)
-            assertThat(MapProxy.route("/historic/${e.id}/$z/$x/$y.${e.source.extension}")).isInstanceOf(MapProxy.Route.Upstream::class.java)
+            val expected = if (e.source.needsReprojection) MapProxy.Route.ReprojectedTile::class.java else MapProxy.Route.Upstream::class.java
+            val path = e.virtualPath
+            assertThat(MapProxy.route("/$path/$z/$x/$y.${e.source.extension}")).isInstanceOf(expected)
         }
     }
 }

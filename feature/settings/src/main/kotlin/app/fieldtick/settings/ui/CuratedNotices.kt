@@ -21,7 +21,7 @@ data class LicenseNotice(
  * [LibraryNotice]). Keep in sync with NOTICE and with the
  * map attributions in :feature:map (BaseMaps.kt for the tile providers, MapLayer.kt for the
  * optional satellite/terrain/tourist layers, LidarLayer.kt for the national LIDAR/terrain
- * sources) and with the community sources (:feature:zhava, :feature:safecast).
+ * sources) and with the community sources (:feature:zhava, :feature:safecast, :feature:bfs).
  * AboutNoticesTest enforces the required entries and the registry coverage.
  */
 internal val CuratedNotices: List<LicenseNotice> = listOf(
@@ -33,6 +33,7 @@ internal val CuratedNotices: List<LicenseNotice> = listOf(
     LicenseNotice("GeoNames", "Places © GeoNames (geonames.org)", "CC BY 4.0", R.string.about_use_geonames, "https://www.geonames.org/about.html"),
     LicenseNotice("Photon / Nominatim", "Place search by Photon (komoot) and Nominatim; data © OpenStreetMap contributors", "ODbL 1.0", R.string.about_use_photon, "https://photon.komoot.io"),
     LicenseNotice("Žhavá místa", "Data © Žhavá místa (zhavamista.cz) contributors", "CC BY-NC", R.string.about_use_community_zhava, "https://www.zhavamista.cz"),
+    LicenseNotice("BfS ODL", "© Bundesamt für Strahlenschutz (BfS)", "Datenlizenz Deutschland – Namensnennung – Version 2.0", R.string.about_use_community_bfs, "https://odlinfo.bfs.de"),
     LicenseNotice("Safecast", "Radiation data © Safecast contributors", "CC0 1.0", R.string.about_use_community_safecast, "https://safecast.org/data/"),
     LicenseNotice("EOX Sentinel-2 cloudless", "Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)", "CC BY 4.0", R.string.about_use_satellite_global, "https://s2maps.eu/#license"),
     LicenseNotice("OpenTopoMap", "Map style © OpenTopoMap; map data © OpenStreetMap contributors, SRTM", "CC BY-SA 3.0", R.string.about_use_tourist, "https://opentopomap.org/about"),

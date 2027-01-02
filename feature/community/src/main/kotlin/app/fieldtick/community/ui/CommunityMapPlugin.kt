@@ -123,7 +123,7 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
 
     private fun installSourcesAndLayers(st: Style, t: CommunityMapTheme, anchorId: String) {
         if (st.getSource(SRC_POINTS) != null) return
-        st.addImage(IMG_POINT, if (info.pointShape == MarkerShape.DIAMOND) diamondSdf() else hexagonSdf(), true)
+        st.addImage(IMG_POINT, when (info.pointShape) { MarkerShape.DIAMOND -> diamondSdf(); MarkerShape.HEXAGON -> hexagonSdf(); MarkerShape.SQUARE -> squareSdf() }, true)
         st.addImage(IMG_SQUARE, squareSdf(), true)
         st.addSource(GeoJsonSource(SRC_HEAT, payloads[SRC_HEAT] ?: GeoJsonBuilder.EMPTY, GeoJsonOptions().withTolerance(0.4f)))
         st.addSource(
@@ -232,7 +232,7 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
     override fun schematic(): MapOverlayPlugin.Schematic {
         if (!visible) return MapOverlayPlugin.Schematic.EMPTY
         val marks = ArrayList<MapOverlayPlugin.SchematicMark>()
-        val shape = if (info.pointShape == MarkerShape.DIAMOND) MapOverlayPlugin.Shape.DIAMOND else MapOverlayPlugin.Shape.HEXAGON
+        val shape = when (info.pointShape) { MarkerShape.DIAMOND -> MapOverlayPlugin.Shape.DIAMOND; MarkerShape.HEXAGON -> MapOverlayPlugin.Shape.HEXAGON; MarkerShape.SQUARE -> MapOverlayPlugin.Shape.SQUARE }
         for (p in points) marks += MapOverlayPlugin.SchematicMark(LatLon(p.lat, p.lon), colors.argb(p.reading.microSvH), shape, selected?.let { it.lat == p.lat && it.lon == p.lon } == true)
         for (s in stations) marks += MapOverlayPlugin.SchematicMark(LatLon(s.lat, s.lon), colors.argb(s.latest?.microSvH), MapOverlayPlugin.Shape.SQUARE, selected?.let { it.lat == s.lat && it.lon == s.lon } == true)
         val lines = routes.mapNotNull { r ->
@@ -474,13 +474,14 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
     val L_SELECTED = "$px-selected-halo"
     val L_CLUSTER = "$px-clusters"
     val L_CLUSTER_COUNT = "$px-cluster-count"
-    val L_POINTS = "$px-points-${if (info.pointShape == MarkerShape.DIAMOND) "diamond" else "hexagon"}"
+    val L_POINTS = "$px-points-${shapeKey()}"
     val L_STATIONS = "$px-stations-square"
 
     private val ALL_LAYERS = listOf(L_AREA_FILL, L_AREA_LINE, L_AREA_LABEL, L_HEAT, L_ROUTE_CASING, L_ROUTE, L_SCRUB, L_SELECTED, L_CLUSTER, L_CLUSTER_COUNT, L_POINTS, L_HEAT_POINTS, L_STATIONS)
     private val ALL_SOURCES = listOf(SRC_AREAS, SRC_AREA_LABELS, SRC_HEAT, SRC_POINTS, SRC_STATIONS, SRC_ROUTE, SRC_SELECTED, SRC_SCRUB)
 
-    private val IMG_POINT = "$px-${if (info.pointShape == MarkerShape.DIAMOND) "diamond" else "hexagon"}"
+    private val IMG_POINT = "$px-${shapeKey()}"
+    private fun shapeKey() = when (info.pointShape) { MarkerShape.DIAMOND -> "diamond"; MarkerShape.HEXAGON -> "hexagon"; MarkerShape.SQUARE -> "tile" }
     private val IMG_SQUARE = "$px-square"
 
     companion object {

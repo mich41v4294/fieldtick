@@ -59,6 +59,7 @@ import app.fieldtick.sessions.ui.common.Stat
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.community.data.CommunityAreas
 import app.fieldtick.community.data.CompareFinds
+import app.fieldtick.community.data.PointFact
 import app.fieldtick.community.data.Reading
 import app.fieldtick.community.data.CommunityColors
 import app.fieldtick.community.data.RecordKind
@@ -245,16 +246,20 @@ private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInf
         is Remote.Ready -> Unit
     }
     if (d != null) {
-        if (d.temporary || d.obsolete || d.labels.isNotEmpty()) {
+        if (d.temporary || d.obsolete || d.labels.isNotEmpty() || d.flags.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (d.temporary) LabelChip(stringResource(R.string.cm_flag_temporary), null)
                 if (d.obsolete) LabelChip(stringResource(R.string.cm_flag_obsolete), null)
                 d.labels.forEach { LabelChip(it.name, it.colorArgb) }
+                d.flags.forEach { f ->
+                    FtTag(text = stringResource(f.textRes), containerColor = if (f.warning) MaterialTheme.colorScheme.errorContainer else Color.Transparent, outlined = !f.warning)
+                }
             }
         }
         d.comment?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             InfoRow(stringResource(R.string.cm_info_radiation), d.radiation)
+            for (fact in d.facts) InfoRow(stringResource(fact.labelRes), factText(fact))
             InfoRow(stringResource(R.string.cm_info_elevation), d.elevationM?.let { "${it.toInt()} m" })
             InfoRow(stringResource(R.string.cm_info_location), d.locationName)
         }
@@ -272,6 +277,13 @@ private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInf
         }
     }
     if (lat != null && lon != null) CompareWithMine(lat, lon, (d?.reading ?: p?.reading)?.microSvH, state, colors, actions)
+}
+
+/** A source's extra fact as text: a dose rate, a time window (local time) or plain text. */
+private fun factText(f: PointFact): String? = when {
+    f.microSvH != null -> CommunityFormat.dose(f.microSvH) + "\u00A0μSv/h"
+    f.fromMs != null && f.toMs != null -> CommunityFormat.timeWindow(f.fromMs, f.toMs)
+    else -> f.text
 }
 
 @Composable

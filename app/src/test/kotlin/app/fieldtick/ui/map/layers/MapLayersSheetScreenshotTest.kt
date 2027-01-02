@@ -2,6 +2,7 @@ package app.fieldtick.ui.map.layers
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -64,6 +65,28 @@ class MapLayersSheetScreenshotTest {
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/map_layers_$name.png")
     }
+
+    private fun shootFooter(name: String, failing: Boolean) {
+        compose.setContent {
+            FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = false, colorScheme = FieldTickPalettes.light) {
+                Surface(Modifier.fillMaxWidth()) {
+                    BaseMapFooter(
+                        choice = BaseMapChoice(MapStyle.TOPO, tourist = false),
+                        layers = app.fieldtick.ui.map.MapLayers(satellite = failing),
+                        lidarState = app.fieldtick.map.LidarLayerState(),
+                        satelliteState = app.fieldtick.map.MapLayerState(enabled = failing, status = if (failing) app.fieldtick.map.MapLayerStatus.ERROR else app.fieldtick.map.MapLayerStatus.OFF),
+                        terrainState = app.fieldtick.map.MapLayerState(),
+                        touristState = app.fieldtick.map.MapLayerState(),
+                        onMapData = {},
+                    )
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/map_layers_footer_$name.png")
+    }
+
+    @Test fun footerOk() = shootFooter("ok", false)
+    @Test fun footerFailing() = shootFooter("failing", true)
 
     @Test fun baseMap() = shoot("base", true, LayersPage.BASE_MAP)
     @Test fun baseMapSatellite() = shoot("base_satellite", true, LayersPage.BASE_MAP, style = MapStyle.SATELLITE)

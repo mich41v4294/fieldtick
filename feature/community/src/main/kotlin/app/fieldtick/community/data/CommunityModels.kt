@@ -110,7 +110,26 @@ data class CommunityPointDetail(
     val obsolete: Boolean,
     /** Route/track this reading belongs to (opens it from the sheet). */
     val routeId: Long? = null,
+    /** Extra labelled values a source adds to the sheet (for example cosmic and terrestrial parts). */
+    val facts: List<PointFact> = emptyList(),
+    /** Status chips a source adds to the sheet (for example "Not operating"). */
+    val flags: List<PointFlag> = emptyList(),
 )
+
+/**
+ * One extra line of a point sheet. [labelRes] is a string resource of the source's own module; the UI
+ * formats the value: [microSvH] as a dose rate, [fromMs]..[toMs] as a time window, else [text] as is.
+ */
+data class PointFact(
+    val labelRes: Int,
+    val text: String? = null,
+    val microSvH: Double? = null,
+    val fromMs: Long? = null,
+    val toMs: Long? = null,
+)
+
+/** A status chip of a point sheet; [warning] chips are drawn filled so they stand out. */
+data class PointFlag(val textRes: Int, val warning: Boolean = false)
 
 data class RouteSample(val lat: Double, val lon: Double, val microSvH: Double, val timeMs: Long?)
 

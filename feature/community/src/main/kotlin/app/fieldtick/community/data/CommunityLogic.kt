@@ -27,13 +27,15 @@ data class CommunityFilter(
     val date: DatePreset = DatePreset.ALL,
     val device: String? = null,
     val onlyPhotos: Boolean = false,
+    /** Hide points a source marks as not operating / obsolete ([CommunityPoint.obsolete]). */
+    val onlyActive: Boolean = false,
     val heatmap: Boolean = false,
 ) {
     val doseActive: Boolean get() = minMicroSvH > DOSE_SLIDER_MIN || maxMicroSvH < DOSE_SLIDER_MAX
 
     /** Number of non-default criteria (badge on the filter button). */
     val activeCount: Int
-        get() = listOf(doseActive, !showPoints, !showRoutes, !showStations, !showSpectra, !showAreas, date != DatePreset.ALL, device != null, onlyPhotos).count { it }
+        get() = listOf(doseActive, !showPoints, !showRoutes, !showStations, !showSpectra, !showAreas, date != DatePreset.ALL, device != null, onlyPhotos, onlyActive).count { it }
 
     companion object {
         const val DOSE_SLIDER_MIN = 0.01
@@ -42,7 +44,7 @@ data class CommunityFilter(
 }
 
 /** Which filters the loaded data can actually support (the bulk list may lack dates/devices). */
-data class FilterCapabilities(val hasDates: Boolean, val devices: List<String>, val hasPhotos: Boolean) {
+data class FilterCapabilities(val hasDates: Boolean, val devices: List<String>, val hasPhotos: Boolean, val hasInactive: Boolean = false) {
     companion object {
         val NONE = FilterCapabilities(false, emptyList(), false)
 
@@ -51,6 +53,7 @@ data class FilterCapabilities(val hasDates: Boolean, val devices: List<String>, 
             devices = points.mapNotNull { it.device?.let(::deviceFamily) }
                 .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(8).map { it.key },
             hasPhotos = points.any { it.hasPhoto },
+            hasInactive = points.any { it.obsolete },
         )
     }
 }
@@ -77,6 +80,7 @@ object CommunityFilters {
     fun matches(p: CommunityPoint, f: CommunityFilter, nowMs: Long): Boolean {
         if (!f.showPoints) return false
         if (f.onlyPhotos && !p.hasPhoto) return false
+        if (f.onlyActive && p.obsolete) return false
         if (f.doseActive) {
             val v = p.reading.microSvH ?: return false
             if (v < f.minMicroSvH && f.minMicroSvH > CommunityFilter.DOSE_SLIDER_MIN) return false
@@ -280,7 +284,7 @@ object CommunityGeoJson {
             val v = p.reading.microSvH
             b.point(
                 p.lat, p.lon,
-                mapOf(P_ID to p.id, P_KIND to KIND_POINT, P_VALUE to (v ?: -1.0), P_COLOR to colors.hex(v), P_PHOTO to p.hasPhoto, P_WEIGHT to heatWeight(v)),
+                mapOf(P_ID to p.id, P_KIND to KIND_POINT, P_VALUE to (v ?: -1.0), P_COLOR to colors.hex(if (p.obsolete) null else v), P_PHOTO to p.hasPhoto, P_WEIGHT to heatWeight(v)),
             )
         }
         return b.build()

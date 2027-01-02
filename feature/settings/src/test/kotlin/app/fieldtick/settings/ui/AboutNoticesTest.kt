@@ -30,6 +30,7 @@ class AboutNoticesTest {
         // Community data sources (NOTICE: Community map data section; :feature:zhava, :feature:safecast).
         assertUrlListed("https://www.zhavamista.cz", "Žhavá místa")
         assertUrlListed("https://safecast.org/data/", "Safecast")
+        assertUrlListed("https://odlinfo.bfs.de", "BfS ODL")
         // Libraries are not curated: they come from the generated dependency list (see the LibraryNotices tests below).
         // Anchors that must never disappear.
         listOf(
@@ -115,6 +116,7 @@ class AboutNoticesTest {
             "about_use_scinticore",
             "about_use_community_zhava",
             "about_use_community_safecast",
+            "about_use_community_bfs",
             "about_use_satellite_global",
             "about_use_tourist",
         )

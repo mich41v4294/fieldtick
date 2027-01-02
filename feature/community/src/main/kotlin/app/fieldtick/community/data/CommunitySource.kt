@@ -24,7 +24,7 @@ enum class Capability {
 }
 
 /** Marker shape of a source's points (own finds are always circles, stations rounded squares). */
-enum class MarkerShape { DIAMOND, HEXAGON }
+enum class MarkerShape { DIAMOND, HEXAGON, SQUARE }
 
 /** How the source's points are fetched. */
 sealed interface Coverage {

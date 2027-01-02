@@ -19,36 +19,67 @@ internal object HistoricSources {
 
     /**
      * ČÚZK archival orthophotos, one WMS layer per year (EPSG:3857). Each flight year covers only part of Czechia (the
-     * western, central and eastern parts rotate), so the footprints are west..east longitudes from the service's
-     * GetCapabilities; the latitude is the whole country except 2002 (a strip). 1998 to 2001 are black and white.
+     * western, central and eastern parts rotate). 1998 to 2001 are black and white. The service answers every request, so
+     * its no-data areas are asked for transparent and the scan collars are keyed out ([HistoricTileSource.Wms.noDataTransparent]).
      */
     private const val ARCHIVE_WMS = "https://geoportal.cuzk.gov.cz/geoserver/wms_ortofoto_archiv/wms"
 
-    private val ARCHIVE_YEARS: List<Triple<Int, Double, Double>> = listOf(
-        Triple(1998, 12.1, 16.0), Triple(1999, 12.5, 18.1), Triple(2000, 11.9, 19.0), Triple(2001, 12.3, 16.9),
-        Triple(2002, 14.8, 15.8), Triple(2003, 16.0, 19.0), Triple(2004, 14.1, 16.3), Triple(2005, 12.0, 14.6),
-        Triple(2006, 14.9, 19.0), Triple(2007, 14.1, 16.3), Triple(2008, 12.0, 14.6), Triple(2009, 16.0, 19.0),
-        Triple(2010, 14.1, 16.3), Triple(2011, 12.0, 14.6), Triple(2012, 15.2, 19.0), Triple(2013, 11.9, 15.6),
-        Triple(2014, 15.2, 19.0), Triple(2015, 11.9, 15.6), Triple(2016, 15.2, 19.0), Triple(2017, 11.9, 15.6),
-        Triple(2018, 15.2, 19.0), Triple(2019, 11.9, 15.6), Triple(2020, 14.6, 19.0), Triple(2021, 11.9, 16.0),
-        Triple(2022, 14.6, 19.0), Triple(2023, 11.9, 16.0),
+    /** One archive year and its footprint in degrees. */
+    private class ArchiveYear(val year: Int, val south: Double, val west: Double, val north: Double, val east: Double)
+
+    /**
+     * The footprint of every year: the EX_GeographicBoundingBox of each layer in the service's WMS 1.3.0 GetCapabilities,
+     * read on 2027-01-02 and rounded outwards to 0.01 degree. It is coarse (a year can lie inside its box and still have no
+     * data there), so the timeline also probes the view ([HistoricCoverage]).
+     */
+    private val ARCHIVE_YEARS: List<ArchiveYear> = listOf(
+        ArchiveYear(1998, 48.61, 12.09, 51.09, 16.01), ArchiveYear(1999, 48.61, 12.47, 51.11, 18.13),
+        ArchiveYear(2000, 48.22, 11.92, 51.37, 18.98), ArchiveYear(2001, 48.40, 12.28, 51.08, 16.87),
+        ArchiveYear(2002, 50.16, 14.83, 50.91, 15.78), ArchiveYear(2003, 48.56, 15.97, 50.87, 18.98),
+        ArchiveYear(2004, 48.57, 14.10, 51.20, 16.33), ArchiveYear(2005, 48.36, 11.98, 50.86, 14.64),
+        ArchiveYear(2006, 48.48, 14.89, 50.96, 18.98), ArchiveYear(2007, 48.57, 14.10, 51.20, 16.33),
+        ArchiveYear(2008, 48.36, 11.98, 50.86, 14.64), ArchiveYear(2009, 48.56, 15.97, 50.87, 18.98),
+        ArchiveYear(2010, 48.57, 14.10, 51.20, 16.33), ArchiveYear(2011, 48.36, 11.98, 50.86, 14.64),
+        ArchiveYear(2012, 48.51, 15.19, 51.23, 18.98), ArchiveYear(2013, 48.36, 11.92, 51.14, 15.65),
+        ArchiveYear(2014, 48.51, 15.19, 51.23, 18.98), ArchiveYear(2015, 48.36, 11.92, 51.14, 15.65),
+        ArchiveYear(2016, 48.51, 15.19, 51.23, 18.98), ArchiveYear(2017, 48.36, 11.92, 51.14, 15.65),
+        ArchiveYear(2018, 48.51, 15.19, 51.23, 18.98), ArchiveYear(2019, 48.36, 11.92, 51.14, 15.65),
+        ArchiveYear(2020, 48.46, 14.61, 51.00, 18.98), ArchiveYear(2021, 48.36, 11.92, 51.17, 15.99),
+        ArchiveYear(2022, 48.46, 14.61, 51.00, 18.98), ArchiveYear(2023, 48.36, 11.92, 51.17, 15.99),
     )
 
-    private val CZ_ARCHIVE = ARCHIVE_YEARS.map { (year, west, east) ->
-        val south = if (year == 2002) 50.2 else 48.5
-        val north = if (year == 2002) 50.9 else 51.1
+    private val CZ_ARCHIVE = ARCHIVE_YEARS.map { y ->
         HistoricEpoch(
-            id = "cuzk-$year",
+            id = "cuzk-${y.year}",
             label = ORTHO,
-            yearFrom = year,
+            yearFrom = y.year,
             kind = HistoricKind.ORTHOPHOTO,
-            coverage = listOf(GeoBounds(south, west, north, east)),
-            source = HistoricTileSource.Wms(ARCHIVE_WMS, layers = year.toString(), styles = "raster", minZoom = 8, maxZoom = 18),
+            coverage = listOf(GeoBounds(y.south, y.west, y.north, y.east)),
+            source = HistoricTileSource.Wms(
+                ARCHIVE_WMS, layers = y.year.toString(), styles = "raster", minZoom = 8, maxZoom = 18,
+                format = "image/png", extension = "png", noDataTransparent = true,
+            ),
             attribution = CUZK_ATTRIBUTION,
             attributionUrl = CUZK_TERMS,
             licence = CUZK_LICENCE,
         )
     }
+
+    /**
+     * The archive years grouped into periods for the timeline from a distance ([HistoricPeriods]); each year covers only part
+     * of Czechia, a period together covers all of it. Checked against the footprints above (read 2027-01-02):
+     * 1998 to 2002 is the grey era (1998 12.1-16.0 E, 1999 12.5-18.1, 2000 11.9-19.0, 2001 12.3-16.9, 2002 a strip); from 2003
+     * the cycle is east, centre, west (2003/2006/2009 east 16.0-19.0, 2004/2007/2010 centre 14.1-16.3, 2005/2008/2011 west
+     * 12.0-14.6), so each of those three-year blocks is one period. From 2012 the flights alternate halves (even years east
+     * from about 15.2 E or 14.6 E in 2020/2022, odd years west to 15.6 E or 16.0 E in 2021/2023) with an overlap, so each
+     * pair is one period. The first period is merged on the device because of the black collars of the grey scans.
+     */
+    val ARCHIVE_PERIODS: List<IntRange> = listOf(
+        1998..2002, 2003..2005, 2006..2008, 2009..2011, 2012..2013, 2014..2015, 2016..2017, 2018..2019, 2020..2021, 2022..2023,
+    )
+
+    /** The last year of the black and white scans (1998 to 2002); their composite is made on the device. */
+    const val GREY_LAST_YEAR = 2002
 
     /** The current ČÚZK orthophoto (WMTS, GoogleMapsCompatible): the "today" stop at the end of the timeline. */
     private val CZ_CURRENT = HistoricEpoch(

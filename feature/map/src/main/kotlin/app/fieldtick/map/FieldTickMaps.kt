@@ -24,6 +24,14 @@ object FieldTickMaps {
     @Volatile
     private var initialized = false
 
+    /**
+     * The client for requests the proxy and the app make on their own (source tiles of warped maps, the years of a merged
+     * historic tile, the coverage probes): always paced per host, panning included. One instance, so one pacer per host.
+     */
+    internal val pacedClient: okhttp3.OkHttpClient by lazy {
+        FieldTickHttp.client(FieldTickHttp.Profile.MAP).let { base -> base.newBuilder().addInterceptor(PoliteHostInterceptor(isActive = { true })).build() }
+    }
+
     /** Starts the map engine and routes its network traffic through the shared client (the unique User-Agent OpenFreeMap requires comes with it). */
     fun init(context: Context) {
         check(Looper.myLooper() == Looper.getMainLooper()) { "FieldTickMaps.init must run on the main thread" }
@@ -45,7 +53,7 @@ object FieldTickMaps {
             // MapLibre puts its own User-Agent on every request; the shared interceptor keeps a UA a request already
             // names, so drop MapLibre's first (index 0, before it): tile servers must see the FieldTick UA.
             // Source tiles of reprojected maps (historic CENIA WMTS) are always paced, panning included: one warped tile needs several.
-            val paced = base.newBuilder().addInterceptor(PoliteHostInterceptor(isActive = { true })).build()
+            val paced = pacedClient
             val mapClient = base.newBuilder()
                 .apply { interceptors().add(0, DropUserAgentInterceptor) }
                 .addInterceptor(MapProxy(upstream = upstream, reprojectUpstream = paced))

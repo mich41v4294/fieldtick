@@ -168,6 +168,107 @@ object TileMasker {
         return keyed
     }
 
+    /**
+     * Scanned aerial sheets come with a black collar (the scan border, luminance 0 with a fringe up to about 11) that touches the
+     * service's no-data area. Makes every near-black pixel (each colour channel <= [maxLevel]) transparent that is 8-connected,
+     * through near-black pixels only, to a transparent pixel of the [width] x [height] image. Dark shadows inside the photo
+     * do not touch no-data and stay. One scan and one breadth-first pass over an [IntArray] queue; nothing is allocated per pixel.
+     *
+     * Trade-off: the test is per image. A collar that reaches the tile edge with no transparent pixel in this tile (its no-data
+     * neighbour is in the next tile) stays as a dark sliver, except that an image that is near-black throughout counts as
+     * collar and is cleared whole (a real photo tile is never black end to end). Known limitation: a tile whose edge cuts through
+     * a collar band keeps a sliver, and in a grey composite ([composeLayers]) that sliver can cover a lower-priority year. Returns how many pixels were made transparent.
+     */
+    fun keyCollar(argb: IntArray, width: Int, height: Int, maxLevel: Int = COLLAR_MAX_LEVEL): Int {
+        val n = width * height
+        require(argb.size >= n) { "pixel array smaller than ${width}x$height" }
+        var dark = 0
+        for (i in 0 until n) if (isDark(argb[i], maxLevel)) dark++
+        if (dark == 0) return 0
+        if (dark == n) {
+            for (i in 0 until n) argb[i] = argb[i] and 0xFFFFFF
+            return n
+        }
+        val queue = IntArray(dark)
+        var keyed = 0
+        for (start in 0 until n) {
+            if (!isDark(argb[start], maxLevel) || !touchesTransparent(argb, width, height, start)) continue
+            argb[start] = argb[start] and 0xFFFFFF
+            var head = 0
+            var tail = 0
+            queue[tail++] = start
+            keyed++
+            while (head < tail) {
+                val p = queue[head++]
+                val x = p % width
+                val y = p / width
+                for (dy in -1..1) {
+                    val yy = y + dy
+                    if (yy < 0 || yy >= height) continue
+                    for (dx in -1..1) {
+                        val xx = x + dx
+                        if (xx < 0 || xx >= width) continue
+                        val q = yy * width + xx
+                        if (isDark(argb[q], maxLevel)) {
+                            argb[q] = argb[q] and 0xFFFFFF
+                            queue[tail++] = q
+                            keyed++
+                        }
+                    }
+                }
+            }
+        }
+        return keyed
+    }
+
+    /**
+     * Draws [layers] (straight-alpha tiles of one size, index 0 = top priority, null = a year that failed or has no tile) into
+     * one tile, lowest priority first, after each one's collar is removed ([keyCollar] on its own no-data), so a collar of one
+     * year can never cover the imagery of another. Tiles of another size than the first are skipped. Null when there is no
+     * tile at all. The tiles are changed.
+     */
+    fun composeLayers(layers: List<DecodedTile?>): DecodedTile? {
+        val base = layers.firstOrNull { it != null } ?: return null
+        val out = IntArray(base.width * base.height)
+        for (i in layers.indices.reversed()) {
+            val t = layers[i] ?: continue
+            if (t.width != base.width || t.height != base.height) continue
+            keyCollar(t.argb, t.width, t.height)
+            for (p in out.indices) {
+                val px = t.argb[p]
+                if ((px ushr 24) != 0) out[p] = px
+            }
+        }
+        return DecodedTile(base.width, base.height, out)
+    }
+
+    /** True when any pixel is not fully transparent. */
+    fun hasVisible(argb: IntArray, count: Int = argb.size): Boolean {
+        for (i in 0 until count) if ((argb[i] ushr 24) != 0) return true
+        return false
+    }
+
+    /** Opaque (alpha not 0) and every colour channel <= [maxLevel]. */
+    private fun isDark(px: Int, maxLevel: Int): Boolean =
+        (px ushr 24) != 0 && ((px shr 16) and 0xFF) <= maxLevel && ((px shr 8) and 0xFF) <= maxLevel && (px and 0xFF) <= maxLevel
+
+    private fun touchesTransparent(argb: IntArray, width: Int, height: Int, p: Int): Boolean {
+        val x = p % width
+        val y = p / width
+        for (dy in -1..1) {
+            val yy = y + dy
+            if (yy < 0 || yy >= height) continue
+            for (dx in -1..1) {
+                val xx = x + dx
+                if (xx >= 0 && xx < width && (argb[yy * width + xx] ushr 24) == 0) return true
+            }
+        }
+        return false
+    }
+
+    /** Highest colour channel value still counted as the black collar (the fringe of the ČÚZK scans reaches 11; photo shadows that touch no-data are rare). */
+    const val COLLAR_MAX_LEVEL = 12
+
     /** Composites each pixel onto opaque [rgb] (0xRRGGBB), leaving every pixel fully opaque. Returns how many had alpha < 255. */
     fun flatten(argb: IntArray, rgb: Int): Int {
         var changed = 0
@@ -206,6 +307,20 @@ sealed interface LidarTileResult {
     class Png(val bytes: ByteArray) : LidarTileResult
     /** Nothing visible remains: serve a transparent tile. */
     data object Empty : LidarTileResult
+}
+
+/**
+ * Cleans a tile of a partial-coverage WMS asked for with `TRANSPARENT=TRUE` (the ČÚZK archive years): the scan collars become
+ * transparent ([TileMasker.keyCollar]). [LidarTileResult.PassThrough] when nothing changed, [LidarTileResult.Empty] when nothing visible remains.
+ */
+fun cleanCollarTile(codec: TileCodec, bytes: ByteArray): LidarTileResult {
+    val tile = codec.decode(bytes) ?: return LidarTileResult.PassThrough
+    val keyed = TileMasker.keyCollar(tile.argb, tile.width, tile.height)
+    return when {
+        !TileMasker.hasVisible(tile.argb) -> LidarTileResult.Empty
+        keyed == 0 -> LidarTileResult.PassThrough
+        else -> LidarTileResult.Png(codec.encodePng(tile))
+    }
 }
 
 /**

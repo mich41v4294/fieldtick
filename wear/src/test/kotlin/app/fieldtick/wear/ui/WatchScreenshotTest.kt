@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -21,6 +22,8 @@ import app.fieldtick.wear.AlarmScreen
 import app.fieldtick.wear.GuardState
 import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.WatchPrefs
+import app.fieldtick.wear.faces.BundledFace
+import app.fieldtick.wear.faces.FaceState
 import app.fieldtick.wearbridge.LiveFrame
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.common.truth.Truth.assertThat
@@ -143,6 +146,28 @@ abstract class WatchScreenshotTest(private val sizeName: String) {
         feed(frame)
         LiveStore.guardState.value = GuardState.RUNNING
         shot("11_status") { AppScaffold(timeText = { WatchTimeText() }) { StatusScreen() } }
+    }
+
+    /** Watch faces page (Wear OS 6): a synthetic preview stands in for the bundled PNGs. */
+    @Test fun watchFaces() {
+        val preview = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.rgb(24, 40, 32))
+        }.asImageBitmap()
+        fun face(id: String, name: String) = BundledFace(id, "app.fieldtick.watchfacepush.$id", 20_002, "a", "b", "t", mapOf("" to name))
+        val ui = WatchFacesUi(
+            supported = true,
+            rows = listOf(
+                FaceRowUi(face("analog", "FieldTick Analog"), FaceState.ACTIVE, preview),
+                FaceRowUi(face("digital", "FieldTick Digital"), FaceState.NOT_INSTALLED, preview),
+                FaceRowUi(face("classic", "FieldTick Classic"), FaceState.UPDATE_AVAILABLE, preview),
+            ),
+        )
+        shot("14_watch_faces") { AppScaffold(timeText = { WatchTimeText() }) { WatchFacesContent(ui) {} } }
+    }
+
+    @Test fun watchFacesError() {
+        val ui = WatchFacesUi(supported = true, rows = emptyList(), message = FacesMessage.ERR_SLOT_FULL)
+        shot("15_watch_faces_error") { AppScaffold(timeText = { WatchTimeText() }) { WatchFacesContent(ui) {} } }
     }
 
     @Test fun alarmDanger() {

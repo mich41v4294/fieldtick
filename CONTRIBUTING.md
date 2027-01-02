@@ -117,11 +117,13 @@ macOS and Linux, so images recorded on a laptop never match. Do not run `record*
   **`update-screenshots`** label (or runs the workflow by hand). The
   *Update generated docs and README screenshots* workflow regenerates the docs and screenshots, commits them to
   your branch, starts CI for the new commit and removes the label. It can also be started by hand from the Actions tab.
-  The four **watch-face** images are the exception: the Watch Face Format faces cannot be rendered in Robolectric, so
+  The **watch-face** images (two or three per face) are the exception: the Watch Face Format faces cannot be rendered in Robolectric, so
   their raw images are captures from a Wear OS **emulator** (`docs/screenshots/emulator/`), framed by the same composer.
   Refresh them after changing a face (the device serial is required; it refuses anything but an emulator):
   `./gradlew :wear:assembleDebug :wear-watchface:assembleDebug && tools/wff-shots.sh emulator-5556`, then
-  `./gradlew readmeScreenshots` (or the `update-screenshots` workflow, which reuses the committed captures).
+  `./gradlew readmeScreenshots` (or the `update-screenshots` workflow, which reuses the committed captures). Every face flavour
+  needs `watch_face_<face>.png` and `watch_face_<face>_alarm.png`; an optional `watch_face_<face>_night.png` (a face set to a Night theme,
+  captured by hand) is picked up too, and listed in the README once `readmeScreenshots` has framed it (the region never links an image that is not in `docs/screenshots/readme`). The README "Watch faces" region is generated from the flavours and these files (`generateDocs`).
 - **Regression goldens** (Roborazzi) are not stored in git. A push to `main` records them and publishes them as the
   `roborazzi-baseline` workflow artifact (kept 90 days). Pull requests download the newest one and *compare* against it
   (if it has expired, the baseline is recorded from the merge-base): the job summary lists the changed screenshots and

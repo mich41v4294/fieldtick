@@ -1,4 +1,14 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
+import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.ByteArrayOutputStream
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
@@ -89,6 +99,20 @@ tasks.withType<Test>().configureEach {
 val playBuild = rootProject.extra["fieldtickPlayBuild"] as Boolean
 androidComponents {
     onVariants { variant ->
+        val bundleFaces = tasks.register<BundleWatchFaces>("bundleWatchFaces${variant.name.replaceFirstChar { it.uppercase() }}") {
+            marketplacePackage.set(variant.applicationId)
+            faces.set(watchFaceFlavours)
+            apkRoot.set(watchFaceProject.layout.buildDirectory.dir("outputs/apk"))
+            sourceRoot.set(watchFaceProject.layout.projectDirectory.dir("src"))
+            // Always the release build of the faces: the debug build keeps code-less R classes that fail validation.
+            val assemble = watchFaceFlavours.map { ":wear-watchface:assemble${it.replaceFirstChar { c -> c.uppercase() }}Release" }
+            apkDirs.from(watchFaceFlavours.map { apkRoot.dir("$it/release") }).builtBy(assemble)
+            faceResources.from(
+                watchFaceFlavours.map { watchFaceProject.fileTree("src/$it/res") { include("drawable-nodpi/preview.png", "values*/strings.xml") } },
+            )
+            validator.from(watchFaceValidator)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleFaces, BundleWatchFaces::outputDir)
         val flavour = if (playBuild) "play" else "sideload"
         variant.sources.kotlin?.addStaticSourceDirectory("src/$flavour/kotlin")
         if (!playBuild) {
@@ -104,7 +128,108 @@ androidComponents {
     }
 }
 
+// ---- Bundled watch faces (Watch Face Push, Wear OS 6) -----------------------------------------------------
+// Every product flavour of :wear-watchface is one watch face. The release APK of each is copied into this app's assets
+// (assets/watchfaces/<face>.apk) together with its preview PNG and a validation token made by the official validator CLI
+// (build time only, not shipped) against this app's applicationId, plus a catalogue, assets/watchfaces/faces.json, that the
+// watch app reads at runtime (WatchFaceCatalogue). Flavours are discovered, not listed: a new face needs no change here.
+val watchFaceValidator: Configuration = configurations.create("watchFaceValidator") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
+evaluationDependsOn(":wear-watchface")
+val watchFaceProject = project(":wear-watchface")
+val watchFaceFlavours: List<String> = watchFaceProject.extensions
+    .getByType<com.android.build.api.dsl.ApplicationExtension>().productFlavors.names.sorted()
+
+/**
+ * Copies the face APKs to assets, makes their validation tokens and writes faces.json. Cacheable: same APKs, same
+ * validator, same application id give the same output, so debug, release and CI builds reuse one run.
+ */
+@CacheableTask
+abstract class BundleWatchFaces @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    /** The face package must be `<marketplace package>.watchfacepush.<face>`; the token is bound to this package. */
+    @get:Input abstract val marketplacePackage: Property<String>
+
+    @get:Input abstract val faces: ListProperty<String>
+
+    /** `:wear-watchface` build/outputs/apk: `<face>/release/` holds the signed APK and AGP's output-metadata.json. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val apkDirs: ConfigurableFileCollection
+
+    /** Preview PNG and the localised `watch_face_name` of each face (`src/<face>/res/...`). */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val faceResources: ConfigurableFileCollection
+
+    @get:Internal abstract val apkRoot: DirectoryProperty
+
+    @get:Internal abstract val sourceRoot: DirectoryProperty
+
+    @get:Classpath abstract val validator: ConfigurableFileCollection
+
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        val out = outputDir.get().asFile.resolve("watchfaces")
+        out.deleteRecursively()
+        out.mkdirs()
+        val jar = validator.singleFile
+        val java = File(System.getProperty("java.home"), "bin/java").absolutePath
+        val entries = faces.get().sorted().map { face ->
+            val apkDir = apkRoot.get().asFile.resolve("$face/release")
+            val meta = JsonSlurper().parse(apkDir.resolve("output-metadata.json")) as Map<*, *>
+            val element = (meta["elements"] as List<*>).single() as Map<*, *>
+            val apk = apkDir.resolve(element["outputFile"] as String)
+            check(!apk.name.endsWith("-unsigned.apk")) { "Watch face $face is unsigned (${apk.name}); it could not be installed." }
+            val packageName = meta["applicationId"] as String
+            val expected = "${marketplacePackage.get()}.watchfacepush."
+            check(packageName.startsWith(expected)) {
+                "Watch face $face has package $packageName; Watch Face Push needs $expected<face> (set applicationId in :wear-watchface)."
+            }
+            val log = ByteArrayOutputStream()
+            val result = exec.exec {
+                commandLine(java, "-jar", jar.absolutePath, "--apk_path=${apk.absolutePath}", "--package_name=${marketplacePackage.get()}")
+                standardOutput = log
+                errorOutput = log
+                isIgnoreExitValue = true
+            }
+            val text = log.toString(Charsets.UTF_8)
+            val token = Regex("generated token: (\\S+)").find(text)?.groupValues?.get(1)
+            check(result.exitValue == 0 && token != null) { "Watch Face Push validation of $face failed:\n$text" }
+            apk.copyTo(out.resolve("$face.apk"))
+            val res = sourceRoot.get().asFile.resolve("$face/res")
+            val preview = res.resolve("drawable-nodpi/preview.png")
+            check(preview.isFile) { "Watch face $face has no ${preview.relativeTo(sourceRoot.get().asFile)} (shown in the watch app)" }
+            preview.copyTo(out.resolve("$face.png"))
+            // Localised names: values/ is the default (""), values-xx/ the language xx.
+            val names = sortedMapOf<String, String>()
+            res.listFiles { f -> f.isDirectory && (f.name == "values" || Regex("values-[a-z]{2,3}").matches(f.name)) }.orEmpty().forEach { dir ->
+                val strings = dir.resolve("strings.xml")
+                if (strings.isFile) {
+                    val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(strings).getElementsByTagName("string")
+                    for (i in 0 until nodes.length) {
+                        val node = nodes.item(i) as org.w3c.dom.Element
+                        if (node.getAttribute("name") == "watch_face_name") names[dir.name.removePrefix("values").removePrefix("-")] = node.textContent
+                    }
+                }
+            }
+            check(names.containsKey("")) { "Watch face $face has no watch_face_name in values/strings.xml" }
+            mapOf(
+                "id" to face,
+                "package" to packageName,
+                "versionCode" to (element["versionCode"] as Number).toLong(),
+                "apk" to "watchfaces/$face.apk",
+                "preview" to "watchfaces/$face.png",
+                "token" to token,
+                "names" to names,
+            )
+        }
+        out.resolve("faces.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(mapOf("faces" to entries))) + "\n")
+    }
+}
+
 dependencies {
+    watchFaceValidator(libs.watchface.validator.cli)
     implementation(project(":core:android"))
     implementation(project(":core:wearbridge"))
     implementation(project(":core:appinfo"))
@@ -129,6 +254,8 @@ dependencies {
     implementation(libs.androidx.fragment)
     // BridgingManager: keeps the phone's survey notification off the watch while this app shows its own.
     implementation(libs.wear.phone.interactions)
+    // Watch Face Push (Wear OS 6): installs the bundled watch faces into the app's one slot.
+    implementation(libs.wear.watchfacepush)
 
     // Tile + complications (watch-face surfaces).
     implementation(libs.wear.tiles)
@@ -164,3 +291,4 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.uiautomator)
 }
+

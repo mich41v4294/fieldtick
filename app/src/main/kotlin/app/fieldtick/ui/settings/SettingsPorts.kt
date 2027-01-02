@@ -28,6 +28,7 @@ import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.Target
 import app.fieldtick.settings.OfflineMapsSummary
 import app.fieldtick.wearbridge.AlarmMessage
+import app.fieldtick.wearbridge.WatchFacesResult
 import app.fieldtick.wearbridge.WearPaths
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
@@ -155,6 +156,11 @@ class SettingsDeps(
     val pingWatch: suspend () -> Long? = { null },
     /** Null = section doesn't show the watch status. */
     val watchProbe: WatchProbe? = null,
+    /**
+     * The Watch settings "Watch faces" row: `true` asks the watch and opens its Watch faces page, `false` only asks which
+     * FieldTick face is installed. Null = not offered.
+     */
+    val watchFaces: (suspend (open: Boolean) -> WatchFacesResult)? = null,
     val audition: AuditionPort? = null,
     /** Sends a test alarm to the watch (vibration + short notification, no alarm state). Null = not offered. */
     val testWatchAlarm: (suspend (AlarmMessage) -> Boolean)? = null,

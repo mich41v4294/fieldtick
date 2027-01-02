@@ -56,6 +56,16 @@ object WearPaths {
     const val CRASH_DELETE = "$PREFIX/diag/crash-delete"
     /** Watch → phone confirmation of [CRASH_DELETE] ([CrashRequest] bytes echoing the request id). */
     const val CRASH_DELETED = "$PREFIX/diag/crash-deleted"
+    /**
+     * Phone → watch "Watch faces" row ([WatchFacesRequest]). The watch answers on [FACES_REPLY] with a [WatchFacesReply]
+     * (whether it has the Watch faces page, and the installed FieldTick face). The phone then opens the page with
+     * [OPEN_FACES_URI]. Watch builds that predate this ignore the unknown path.
+     */
+    const val FACES_REQUEST = "$PREFIX/faces/request"
+    /** Watch → phone reply to [FACES_REQUEST]: [WatchFacesReply] bytes. */
+    const val FACES_REPLY = "$PREFIX/faces/reply"
+    /** Deep link that opens the watch app on its Watch faces page (same mechanism as [OPEN_APP_URI]). */
+    const val OPEN_FACES_URI = "fieldtick://watch/faces"
     /** Deep link that opens the watch app (RemoteActivityHelper needs ACTION_VIEW + BROWSABLE + a data URI). */
     const val OPEN_APP_URI = "fieldtick://watch/open"
     /** Capability the phone app advertises (see res/values/wear.xml). */

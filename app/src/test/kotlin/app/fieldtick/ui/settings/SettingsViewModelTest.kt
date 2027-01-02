@@ -106,6 +106,7 @@ class SettingsViewModelTest {
         saved: Target? = null,
         stopSurvey: () -> Unit = {},
         watchTest: (suspend (app.fieldtick.wearbridge.AlarmMessage) -> Boolean)? = null,
+        watchFaces: (suspend (Boolean) -> app.fieldtick.wearbridge.WatchFacesResult)? = null,
         backupPrefs: MutableStateFlow<BackupPrefs>? = null,
         hasData: Boolean = true,
         stores: () -> StoreAvailability = { StoreAvailability(play = true, fdroid = true) },
@@ -124,6 +125,7 @@ class SettingsViewModelTest {
                 watchProbe = probe,
                 audition = audition,
                 testWatchAlarm = watchTest,
+                watchFaces = watchFaces,
                 localBackup = localBackup,
                 backupPrefs = backupPrefs,
                 updateBackupPrefs = { t -> backupPrefs?.let { it.value = t(it.value) } },
@@ -545,6 +547,47 @@ class SettingsViewModelTest {
         pingGate.complete(null)
         assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.UNREACHABLE)
         assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_ping_failed)
+    }
+
+    @Test fun watchFacesRowSaysWhatHappened() = runTest(dispatcher) {
+        val cases = mapOf(
+            app.fieldtick.wearbridge.WatchFacesOpen.OPENED to R.string.ft_settings_msg_faces_opened,
+            app.fieldtick.wearbridge.WatchFacesOpen.NOT_CONNECTED to R.string.ft_settings_msg_faces_not_connected,
+            app.fieldtick.wearbridge.WatchFacesOpen.NEEDS_WEAR_6 to R.string.ft_settings_msg_faces_needs_wear6,
+            app.fieldtick.wearbridge.WatchFacesOpen.FAILED to R.string.ft_settings_msg_faces_failed,
+        )
+        for ((outcome, message) in cases) {
+            val vm = vm(destination = SettingsDestination.WATCH, watchFaces = { open -> app.fieldtick.wearbridge.WatchFacesResult(if (open) outcome else app.fieldtick.wearbridge.WatchFacesOpen.OPENED) })
+            vm.openWatchFaces()
+            assertThat(messages.last().res).isEqualTo(message)
+        }
+    }
+
+    @Test fun watchFacesRowShowsTheInstalledFaceTheWatchReported() = runTest(dispatcher) {
+        val opened = mutableListOf<Boolean>()
+        val vm = vm(
+            destination = SettingsDestination.WATCH,
+            probe = { WatchProbeResult(listOf("W"), listOf("W")) },
+            watchFaces = { open ->
+                opened += open
+                app.fieldtick.wearbridge.WatchFacesResult(app.fieldtick.wearbridge.WatchFacesOpen.OPENED, "Classic")
+            },
+        )
+        // Asking at screen start only queries; it does not open anything on the watch.
+        assertThat(opened).containsExactly(false)
+        assertThat(vm.ui.watch.installedFace).isEqualTo("Classic")
+        assertThat(vm.ui.watch.showsWatchFaces).isTrue()
+    }
+
+    @Test fun noWatchAppMeansNoQueryAndNoRow() = runTest(dispatcher) {
+        var asked = false
+        val vm = vm(
+            destination = SettingsDestination.WATCH,
+            probe = { WatchProbeResult(connectedNodes = listOf("W")) },
+            watchFaces = { asked = true; app.fieldtick.wearbridge.WatchFacesResult(app.fieldtick.wearbridge.WatchFacesOpen.OPENED) },
+        )
+        assertThat(asked).isFalse()
+        assertThat(vm.ui.watch.showsWatchFaces).isFalse()
     }
 
     @Test fun successfulPingShowsRoundTrip() = runTest(dispatcher) {

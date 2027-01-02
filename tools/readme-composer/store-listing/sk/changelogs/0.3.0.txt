@@ -1,9 +1,9 @@
 Novinky v 0.3.0
 - Ťuknutím na vrchol alebo značku izotopu zobrazíte offline údaje: polčas, rozpadový rad, zdroje
-- Porovnanie dávky s bežnými zdrojmi, napr. s röntgenom hrudníka alebo letom
+- Porovnanie dávky s röntgenom hrudníka či letom
 - Export záznamu bGeigie pre Safecast
 - Dávkový príkon s neistotou
-- Jednotný vzhľad; farby úrovní čitateľné vo svetlej, tmavej aj čiernej téme
+- Jednotný vzhľad; farby úrovní čitateľné v každej téme
 - Stabilnejšie pripojenie RadiaCode; šum GPS nepridáva vzdialenosť
-- Mapa: LiDAR podľa štátnych hraníc, geológia, veľké plochy na prehľadanie
-- Opravy chýb
+- Mapa: LiDAR pri hraniciach, geológia, veľké plochy
+- Päť nových ciferníkov v hodinkovej aplikácii (Wear OS 6): písma, farby, nočný režim

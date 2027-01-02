@@ -29,5 +29,7 @@
   "android.permission.USE_FULL_SCREEN_INTENT": "Watch: show the alarm screen over the lock screen when a dose-rate alarm fires.",
   "android.permission.VIBRATE": "Haptic alarm and Geiger clicks.",
   "android.permission.WAKE_LOCK": "Keep the CPU awake during a survey and while an alarm plays.",
+  "com.google.wear.permission.PUSH_WATCH_FACES": "Watch, Wear OS 6: install and update the FieldTick watch faces bundled in the watch app (Watch Face Push). Nothing is downloaded.",
+  "com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE": "Watch, Wear OS 6: make the installed FieldTick watch face the active one when you tap Use on the Watch faces page; asked at runtime, the faces can also be picked in the watch face picker.",
   "app.fieldtick.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "Added by AndroidX: protects the app's own runtime-registered broadcast receivers from other apps."
 }

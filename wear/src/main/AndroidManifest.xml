@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-feature android:name="android.hardware.type.watch" />
+    <!-- Watch Face Push library (minSdk 33) on a minSdk 30 app: only ever called on Wear OS 6 (API 36+), see WatchFacePushSupport. -->
+    <uses-sdk tools:overrideLibrary="androidx.wear.watchfacepush" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -11,6 +13,10 @@
     <!-- Full-screen alarm over the watch face / when the screen is off, for real alarms only (dose alarm, connection lost);
          never for reminders. Checked at runtime on 34+. Play declaration: see docs/RELEASING.md. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Wear OS 6 Watch Face Push: installs and updates the watch faces bundled in this app (one slot). No network involved. -->
+    <uses-permission android:name="com.google.wear.permission.PUSH_WATCH_FACES" />
+    <!-- Runtime permission (asked once, from the Watch faces page): makes an installed bundled face the active one. -->
+    <uses-permission android:name="com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE" />
 
     <!-- Package visibility (API 30+): the watch speaker's TextToSpeech must see the installed TTS engines
          (Wear OS system TTS, Samsung TTS). Without it onInit fails and the watch plays tones only. -->
@@ -52,6 +58,16 @@
                     android:path="/open"
                     android:scheme="fieldtick" />
             </intent-filter>
+            <!-- The phone's "Watch faces" row (WearPaths.OPEN_FACES_URI): same, and the app comes up on its Watch faces page. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="watch"
+                    android:path="/faces"
+                    android:scheme="fieldtick" />
+            </intent-filter>
         </activity>
 
         <activity
@@ -64,6 +80,15 @@
             android:theme="@style/Theme.FieldTick.Alarm"
             android:turnScreenOn="true"
             tools:ignore="WearRecents" />
+
+        <!-- The system does not update an installed pushed face when the app updates: the receiver does (WatchFaces). -->
+        <receiver
+            android:name=".faces.WatchFaceUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".AlarmAckReceiver"

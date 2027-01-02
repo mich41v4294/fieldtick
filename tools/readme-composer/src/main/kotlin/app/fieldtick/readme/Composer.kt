@@ -61,20 +61,18 @@ fun main(args: Array<String>) {
         "watch_tile" to "watch-tile",
     )
     // The Watch Face Format faces cannot be rendered in Robolectric: their raw images are emulator captures
-    // (tools/wff-shots.sh) kept in docs/screenshots/emulator and framed exactly like the others.
-    val emulatorShots = linkedMapOf(
-        "watch_face" to "watch-face",
-        "watch_face_alarm" to "watch-face-alarm",
-        "watch_face_digital" to "watch-face-digital",
-        "watch_face_digital_alarm" to "watch-face-digital-alarm",
-    )
+    // (tools/wff-shots.sh) kept in docs/screenshots/emulator, named watch_face_<flavour>[_variant].png for every face
+    // flavour of :wear-watchface, and framed exactly like the others (output watch-face-<flavour>[-variant].png).
+    val emulatorDir = File(args[2])
+    val emulatorShots = emulatorDir.listFiles { f -> f.isFile && f.extension == "png" && f.name.startsWith("watch_face_") }
+        .orEmpty().sortedBy { it.name }
+        .associate { it.nameWithoutExtension to it.nameWithoutExtension.replace('_', '-') }
+    require(emulatorShots.isNotEmpty()) { "no watch-face captures in $emulatorDir: run tools/wff-shots.sh <serial>" }
     val written = mutableListOf<File>()
     for ((src, dst) in phones) written += Png.write(Frames.phone(load(src), GRID_PHONE_WIDTH), File(out, "$dst.png"))
     for ((src, dst) in watches) written += Png.write(Frames.watch(load(src), GRID_WATCH_DIAMETER), File(out, "$dst.png"))
-    val emulatorDir = args.getOrNull(2)?.let { File(it) }
     for ((src, dst) in emulatorShots) {
-        val f = File(emulatorDir ?: error("missing emulator capture directory argument"), "$src.png")
-        require(f.isFile) { "missing emulator capture $f: run tools/wff-shots.sh <serial>" }
+        val f = File(emulatorDir, "$src.png")
         written += Png.write(Frames.watch(toArgb(ImageIO.read(f)), GRID_WATCH_DIAMETER), File(out, "$dst.png"))
     }
     written += Png.write(Frames.card(load("card_find_share"), GRID_CARD_WIDTH), File(out, "card-find.png"))

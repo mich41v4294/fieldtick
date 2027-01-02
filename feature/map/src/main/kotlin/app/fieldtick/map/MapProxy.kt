@@ -4,6 +4,7 @@ import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.geology.GeologyTiles
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.PackActivity
+import app.fieldtick.map.reproject.ReprojectedTileService
 import app.fieldtick.map.protectedareas.ProtectedAreaSource
 import app.fieldtick.net.RequestPacer
 import okhttp3.Call
@@ -46,6 +47,9 @@ class MapProxy(
     private val fallbackAllowed: () -> Boolean = {
         !PackActivity.active || OfflineProviderTermsRegistry.allowsOfflineCaching(TileProvider.FREEMAP_SK)
     },
+    /** Client for the source tiles of reprojected maps; the app passes one with the per-host pacer always on. */
+    private val reprojectUpstream: Call.Factory = upstream,
+    private val reprojectCodec: TileCodec = AndroidTileCodec,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : Interceptor {
 
@@ -55,6 +59,7 @@ class MapProxy(
         data class OfmSprite(val upstreamId: String, val spriteId: String?, val suffix: String) : Route
         data class LidarTile(val provider: LidarProvider, val z: Int, val x: Int, val y: Int) : Route
         data class LayerTile(val provider: MapLayerProvider, val z: Int, val x: Int, val y: Int) : Route
+        data class ReprojectedTile(val id: String, val source: HistoricTileSource.ReprojectedWmts, val z: Int, val x: Int, val y: Int) : Route
         data class Upstream(val url: String) : Route
         data class NotFound(val why: String) : Route
     }
@@ -62,6 +67,7 @@ class MapProxy(
     private class Cached(val value: String, val atMs: Long)
 
     private val lock = Any()
+    private val reprojected by lazy { ReprojectedTileService(reprojectUpstream, reprojectCodec) }
     private var tileTemplate: Cached? = null
     private val upstreamStyles = HashMap<String, Cached>()
 
@@ -85,6 +91,7 @@ class MapProxy(
             is Route.OfmTile -> proceedOfmTile(chain, req, r)
             is Route.LidarTile -> proceedLidarTile(chain, req, r)
             is Route.LayerTile -> proceedLayerTile(chain, req, r)
+            is Route.ReprojectedTile -> serveReprojected(req, r)
             is Route.OfmSprite -> {
                 val spriteBase = StyleComposer.spriteBase(upstreamStyle(r.upstreamId), r.spriteId)
                     ?.takeIf { it.startsWith("$OFM_UPSTREAM/") }
@@ -186,6 +193,25 @@ class MapProxy(
             .removeHeader("Content-Encoding")
             .header("Content-Type", mime.toString())
             .body(body.toResponseBody(mime))
+            .build()
+    }
+
+    /**
+     * A tile of a map that the source publishes only in another projection, warped on the device. Always a 200 PNG: areas
+     * without source data (or whose source tile failed) are transparent. Tiles built from failed source tiles live only
+     * 30 s in MapLibre's cache, so they are asked for again soon.
+     */
+    private fun serveReprojected(req: Request, route: Route.ReprojectedTile): Response {
+        val tile = reprojected.tile(route.id, route.source, route.z, route.x, route.y)
+        val body = tile.png ?: TRANSPARENT_PNG
+        return Response.Builder()
+            .request(req)
+            .protocol(Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .header("Content-Type", PNG.toString())
+            .header("Cache-Control", if (tile.complete) "max-age=2592000" else "max-age=30")
+            .body(body.toResponseBody(PNG))
             .build()
     }
 
@@ -470,7 +496,16 @@ class MapProxy(
                 "historic" -> {
                     val epoch = HistoricImagery.byId(seg.getOrNull(1), historic)
                     if (epoch == null) Route.NotFound("historic")
-                    else zxy(2, ".${epoch.source.extension}")?.let { (z, x, y) ->
+                    else if (epoch.source is HistoricTileSource.ReprojectedWmts) {
+                        val source = epoch.source
+                        // Warped on the device; the output version segment is part of the URL (MapLibre's cache key).
+                        if (seg.getOrNull(2) != HistoricTileSource.ReprojectedWmts.OUTPUT_VERSION) Route.NotFound("historic version")
+                        else zxy(3, ".${source.extension}")?.let { (z, x, y) ->
+                            if (z in source.minZoom..source.maxZoom && epoch.covers(WebMercator.tileBounds(z, x, y))) {
+                                Route.ReprojectedTile(epoch.id, source, z, x, y)
+                            } else Route.NotFound("outside historic coverage")
+                        } ?: Route.NotFound("historic")
+                    } else zxy(2, ".${epoch.source.extension}")?.let { (z, x, y) ->
                         if (z in epoch.source.minZoom..epoch.source.maxZoom && epoch.covers(WebMercator.tileBounds(z, x, y))) {
                             Route.Upstream(epoch.source.tileUrl(z, x, y))
                         } else Route.NotFound("outside historic coverage")

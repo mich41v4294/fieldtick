@@ -51,6 +51,8 @@ class MapProxy(
     private val reprojectUpstream: Call.Factory = upstream,
     /** Decodes and encodes the tiles the proxy itself reworks: warped historic maps and the collar cleaning of the archive years. */
     private val tileCodec: TileCodec = AndroidTileCodec,
+    /** True when a cached coverage probe found no imagery of the archive year (id) over the tile's area: its request is skipped. */
+    private val knownEmpty: (String, GeoBounds) -> Boolean = { id, bounds -> HistoricCoverageProbes.repository.isKnownEmpty(id, bounds) },
     private val clock: () -> Long = System::currentTimeMillis,
 ) : Interceptor {
 
@@ -62,6 +64,8 @@ class MapProxy(
         data class LayerTile(val provider: MapLayerProvider, val z: Int, val x: Int, val y: Int) : Route
         /** A partial-coverage WMS tile (ČÚZK archive year): fetched from [url], its scan collars made transparent. */
         data class CollarTile(val url: String) : Route
+        /** The grey archive years of a period merged on the device: [members] are (epoch id, URL) of the years in priority order, with the tile's [bounds]. */
+        data class CompositeTile(val members: List<Pair<String, String>>, val bounds: GeoBounds) : Route
         data class ReprojectedTile(val id: String, val source: HistoricTileSource.ReprojectedWmts, val z: Int, val x: Int, val y: Int) : Route
         data class Upstream(val url: String) : Route
         data class NotFound(val why: String) : Route
@@ -95,6 +99,7 @@ class MapProxy(
             is Route.LidarTile -> proceedLidarTile(chain, req, r)
             is Route.LayerTile -> proceedLayerTile(chain, req, r)
             is Route.ReprojectedTile -> serveReprojected(req, r)
+            is Route.CompositeTile -> serveComposite(req, r)
             is Route.CollarTile -> maskTile(chain.proceed(req.rewrite(r.url))) { cleanCollarTile(tileCodec, it) }
             is Route.OfmSprite -> {
                 val spriteBase = StyleComposer.spriteBase(upstreamStyle(r.upstreamId), r.spriteId)
@@ -203,6 +208,33 @@ class MapProxy(
             .body(body.toResponseBody(mime))
             .build()
     }
+
+    /**
+     * The years of a grey period, fetched one by one through the paced client and merged ([ArchiveCompositor]). A year whose
+     * cached probe says "no data here" is not asked for; a year that fails is left out and the tile lives 30 s in MapLibre's
+     * cache; when every year fails the tile is an error (MapLibre keeps what it had and retries).
+     */
+    private fun serveComposite(req: Request, route: Route.CompositeTile): Response {
+        val ids = route.members.filterNot { (id, _) -> knownEmpty(id, route.bounds) }
+        val composed = ArchiveCompositor(tileCodec) { url -> fetchTile(url) }.compose(ids.map { it.second })
+            ?: throw IOException("archive years unavailable")
+        val body = composed.png ?: TRANSPARENT_PNG
+        return Response.Builder()
+            .request(req)
+            .protocol(Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .header("Content-Type", PNG.toString())
+            .header("Cache-Control", if (composed.complete) "max-age=2592000" else "max-age=30")
+            .body(body.toResponseBody(PNG))
+            .build()
+    }
+
+    private fun fetchTile(url: String): DecodedTile? =
+        reprojectUpstream.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            val type = r.header("Content-Type").orEmpty()
+            if (r.code != 200 || !type.startsWith("image/")) null else r.body?.bytes()?.let { tileCodec.decode(it) }
+        }
 
     /**
      * A tile of a map that the source publishes only in another projection, warped on the device. Always a 200 PNG: areas
@@ -502,8 +534,17 @@ class MapProxy(
                 } else Route.NotFound("geology")
                 // Historic imagery (timeline layer): only the catalogue's own epochs, inside their zoom range and coverage.
                 "historic" -> {
-                    val epoch = HistoricImagery.byId(seg.getOrNull(1), historic)
+                    val epoch = HistoricImagery.byId(seg.getOrNull(1), historic) ?: HistoricPeriods.renderedById(seg.getOrNull(1))
                     if (epoch == null) Route.NotFound("historic")
+                    else if (epoch.source is HistoricTileSource.WmsComposite) {
+                        val source = epoch.source
+                        zxy(2, ".${source.extension}")?.let { (z, x, y) ->
+                            val tile = WebMercator.tileBounds(z, x, y)
+                            if (z !in source.minZoom..source.maxZoom || !epoch.covers(tile)) Route.NotFound("outside historic coverage")
+                            else if (!source.mergeOnDevice) Route.CollarTile(source.tileUrl(z, x, y))
+                            else Route.CompositeTile(source.members.filter { it.covers(tile) }.map { it.id to it.source.tileUrl(z, x, y) }, tile)
+                        } ?: Route.NotFound("historic")
+                    }
                     else if (epoch.source is HistoricTileSource.ReprojectedWmts) {
                         val source = epoch.source
                         // Warped on the device; the output version segment is part of the URL (MapLibre's cache key).

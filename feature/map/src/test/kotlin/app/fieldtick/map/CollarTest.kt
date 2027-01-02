@@ -95,4 +95,34 @@ class CollarTest {
             assertThat(TileMasker.hasVisible(tile.argb)).isTrue()
         }
     }
+
+    @Test fun `the collar of one year never covers the imagery of another`() {
+        // Year A (top) has no data on the left, a collar 10..14 and photo 15..; year B (below) has photo everywhere.
+        val a = DecodedTile(32, 4, image(32, 4) { x, _ -> when { x < 10 -> clear; x < 15 -> grey(0); else -> grey(200) } })
+        val b = DecodedTile(32, 4, image(32, 4) { _, _ -> grey(60) })
+        val out = TileMasker.composeLayers(listOf(a, b))!!
+        for (x in 0 until 15) assertThat(out.argb[x]).isEqualTo(grey(60))
+        for (x in 15 until 32) assertThat(out.argb[x]).isEqualTo(grey(200))
+    }
+
+    @Test fun `the top year wins where both have imagery and no data stays transparent`() {
+        val a = DecodedTile(4, 1, intArrayOf(clear, grey(200), grey(200), clear))
+        val b = DecodedTile(4, 1, intArrayOf(clear, clear, grey(60), grey(60)))
+        assertThat(TileMasker.composeLayers(listOf(a, b))!!.argb).isEqualTo(intArrayOf(clear, grey(200), grey(200), grey(60)))
+        assertThat(TileMasker.composeLayers(listOf(b, a))!!.argb).isEqualTo(intArrayOf(clear, grey(200), grey(60), grey(60)))
+        assertThat(TileMasker.composeLayers(listOf(null, null))).isNull()
+    }
+
+    @Test fun `a year that fails is left out and the tile is marked incomplete, all failing is an error`() {
+        val year = DecodedTile(4, 1, intArrayOf(clear, grey(90), grey(90), grey(90)))
+        val png = { url: String -> if (url == "bad") null else DecodedTile(4, 1, year.argb.copyOf()) }
+        val partial = ArchiveCompositor(ImageIoTileCodec, png).compose(listOf("bad", "good"))!!
+        assertThat(partial.complete).isFalse()
+        assertThat(ImageIoTileCodec.decode(partial.png!!)!!.argb[1]).isEqualTo(grey(90))
+        val thrown = ArchiveCompositor(ImageIoTileCodec) { error("boom") }.compose(listOf("a", "b"))
+        assertThat(thrown).isNull()
+        assertThat(ArchiveCompositor(ImageIoTileCodec, png).compose(emptyList())!!.png).isNull()
+        val complete = ArchiveCompositor(ImageIoTileCodec, png).compose(listOf("good"))!!
+        assertThat(complete.complete).isTrue()
+    }
 }

@@ -65,6 +65,22 @@ internal object HistoricSources {
         )
     }
 
+    /**
+     * The archive years grouped into periods for the timeline from a distance ([HistoricPeriods]); each year covers only part
+     * of Czechia, a period together covers all of it. Checked against the footprints above (read 2027-01-02):
+     * 1998 to 2002 is the grey era (1998 12.1-16.0 E, 1999 12.5-18.1, 2000 11.9-19.0, 2001 12.3-16.9, 2002 a strip); from 2003
+     * the cycle is east, centre, west (2003/2006/2009 east 16.0-19.0, 2004/2007/2010 centre 14.1-16.3, 2005/2008/2011 west
+     * 12.0-14.6), so each of those three-year blocks is one period. From 2012 the flights alternate halves (even years east
+     * from about 15.2 E or 14.6 E in 2020/2022, odd years west to 15.6 E or 16.0 E in 2021/2023) with an overlap, so each
+     * pair is one period. The first period is merged on the device because of the black collars of the grey scans.
+     */
+    val ARCHIVE_PERIODS: List<IntRange> = listOf(
+        1998..2002, 2003..2005, 2006..2008, 2009..2011, 2012..2013, 2014..2015, 2016..2017, 2018..2019, 2020..2021, 2022..2023,
+    )
+
+    /** The last year of the black and white scans (1998 to 2002); their composite is made on the device. */
+    const val GREY_LAST_YEAR = 2002
+
     /** The current ČÚZK orthophoto (WMTS, GoogleMapsCompatible): the "today" stop at the end of the timeline. */
     private val CZ_CURRENT = HistoricEpoch(
         id = "cuzk-current",

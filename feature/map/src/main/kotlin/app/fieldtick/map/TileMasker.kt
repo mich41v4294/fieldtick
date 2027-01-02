@@ -220,6 +220,27 @@ object TileMasker {
         return keyed
     }
 
+    /**
+     * Draws [layers] (straight-alpha tiles of one size, index 0 = top priority, null = a year that failed or has no tile) into
+     * one tile, lowest priority first, after each one's collar is removed ([keyCollar] on its own no-data), so a collar of one
+     * year can never cover the imagery of another. Tiles of another size than the first are skipped. Null when there is no
+     * tile at all. The tiles are changed.
+     */
+    fun composeLayers(layers: List<DecodedTile?>): DecodedTile? {
+        val base = layers.firstOrNull { it != null } ?: return null
+        val out = IntArray(base.width * base.height)
+        for (i in layers.indices.reversed()) {
+            val t = layers[i] ?: continue
+            if (t.width != base.width || t.height != base.height) continue
+            keyCollar(t.argb, t.width, t.height)
+            for (p in out.indices) {
+                val px = t.argb[p]
+                if ((px ushr 24) != 0) out[p] = px
+            }
+        }
+        return DecodedTile(base.width, base.height, out)
+    }
+
     /** True when any pixel is not fully transparent. */
     fun hasVisible(argb: IntArray, count: Int = argb.size): Boolean {
         for (i in 0 until count) if ((argb[i] ushr 24) != 0) return true

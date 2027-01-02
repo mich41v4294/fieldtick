@@ -9,8 +9,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import app.fieldtick.net.FieldTickHttp
-import app.fieldtick.net.PoliteHostInterceptor
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Request
@@ -122,6 +120,16 @@ class HistoricCoverageRepository(
         } else entry.covered
     }
 
+    /** True when a cached probe of [epochId] over a cell that contains all of [bounds] found no imagery there. */
+    fun isKnownEmpty(epochId: String, bounds: GeoBounds): Boolean = synchronized(lock) {
+        val now = clock.nowMs()
+        answers.entries.any { (k, v) ->
+            k.id == epochId && !v.covered && now - v.atMs <= ttlMs && k.cell.bounds.let {
+                it.south <= bounds.south && it.north >= bounds.north && it.west <= bounds.west && it.east >= bounds.east
+            }
+        }
+    }
+
     /** The ids of [epochs] known to have no imagery in [cell]. */
     fun noData(cell: CoverageCell, epochs: List<HistoricEpoch>): Set<String> =
         epochs.filter { lookup(it.id, cell) == false }.mapTo(HashSet()) { it.id }
@@ -202,10 +210,9 @@ class OkHttpCoverageFetcher(private val client: Call.Factory, private val codec:
     }
 }
 
-/** The app-wide coverage repository: probes go direct to the service on a paced client (FieldTick User-Agent, one request gap per host). */
+/** The app-wide coverage repository: probes go direct to the service on the map's paced client (FieldTick User-Agent, the same per-host pacer as the tiles). */
 object HistoricCoverageProbes {
     val repository: HistoricCoverageRepository by lazy {
-        val client = FieldTickHttp.client { addInterceptor(PoliteHostInterceptor(isActive = { true })) }
-        HistoricCoverageRepository(OkHttpCoverageFetcher(client))
+        HistoricCoverageRepository(OkHttpCoverageFetcher(FieldTickMaps.pacedClient))
     }
 }

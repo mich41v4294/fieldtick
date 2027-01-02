@@ -108,6 +108,37 @@ sealed interface HistoricTileSource {
         fun rangeUrl(z: Int, x0: Int, y0: Int, x1: Int, y1: Int, sizePx: Int): String =
             WmsTileUrl.build(baseUrl, layers, z, x0, y0, format, version, sizePx, styles, noDataTransparent, x1, y1)
     }
+
+    /**
+     * Several [Wms] years of one service drawn as one map (a [HistoricPeriods] entry shown from a distance): [members] are the
+     * years in priority order, the first one on top. Colour years ([mergeOnDevice] false) are one server composite (`LAYERS`
+     * lists the bottom layer first, so the reversed list); the grey years are fetched one by one and merged on the device,
+     * because the server draws every year's black collars over the other years' imagery ([TileMasker.composeLayers]).
+     */
+    data class WmsComposite(
+        val members: List<HistoricEpoch>,
+        val mergeOnDevice: Boolean,
+        override val minZoom: Int,
+        override val maxZoom: Int,
+        override val extension: String = "png",
+        override val tileSizePx: Int = 256,
+    ) : HistoricTileSource {
+        init {
+            require(members.isNotEmpty() && members.all { it.source is Wms }) { "a composite needs Wms members" }
+        }
+
+        private val wms: List<Wms> get() = members.map { it.source as Wms }
+
+        /** The one server GetMap of the whole stack. */
+        override fun tileUrl(z: Int, x: Int, y: Int): String {
+            val bottomFirst = wms.asReversed()
+            val first = bottomFirst.first()
+            return WmsTileUrl.build(
+                first.baseUrl, bottomFirst.joinToString(",") { it.layers }, z, x, y, first.format, first.version, tileSizePx,
+                bottomFirst.joinToString(",") { it.styles }, transparent = true,
+            )
+        }
+    }
 }
 
 /** The licence line of an epoch, shown in the attribution and the privacy notes; [url] opens the service terms. */

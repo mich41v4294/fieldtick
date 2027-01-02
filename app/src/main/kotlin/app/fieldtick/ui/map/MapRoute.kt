@@ -1049,7 +1049,7 @@ internal fun MapContent(
     }
     val historicNoData = remember(coverageCell, coverageTick) { coverageCell?.let { coverageRepository.noData(it, HistoricImagery.EPOCHS) }.orEmpty() }
     val historicControls = HistoricControls.of(layerPrefs, heatViewport, onLayerPrefs, { liveHistoricOpacity = it }, liveHistoricOpacity ?: layerPrefs.historicOpacity, historicNoData)
-    val historicEpoch = if (historicControls.enabled) historicControls.effective else null
+    val historicEpoch = if (historicControls.enabled) historicControls.drawn else null
     val historicPlugin = remember(historicEpoch?.id, historicControls.roadsOnTop) { historicEpoch?.let { HistoricImageryPlugin(it, historicControls.roadsOnTop) } }
     SideEffect { historicPlugin?.opacity = historicControls.opacity }
     // Czech protected areas (AOPK ČR): tiles only while it is on.

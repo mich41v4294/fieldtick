@@ -82,6 +82,34 @@ class HistoricControlsTest {
         assertThat(controls(h, prague).effective?.id).isEqualTo("cuzk-2000")
     }
 
+    private val prague10 = MapViewport(GeoBounds(49.7, 14.0, 50.4, 14.9), 10.0, app.fieldtick.geo.GeoPoint(50.08, 14.42), 0.0)
+
+    @Test fun `from a distance the timeline lists periods, selects the one holding the chosen year and stores a year`() {
+        val h = Holder(MapLayerPrefs(historic = true, historicEpoch = "cuzk-2004"))
+        val c = controls(h, prague10)
+        assertThat(c.available.map { it.yearLabel }).contains("2003\u20132005")
+        assertThat(c.available.none { it.id == "cuzk-2004" }).isTrue()
+        assertThat(c.effective?.id).isEqualTo("cuzk-p2003-2005")
+        assertThat(c.fellBack).isFalse()
+        assertThat(c.drawn?.id).isEqualTo("cuzk-p2003-2005-t2004")
+        // Picking another period stores its newest year; picking the current one keeps the chosen year.
+        c.onSelect(c.available.first { it.id == "cuzk-p2006-2008" })
+        assertThat(h.prefs.historicEpoch).isEqualTo("cuzk-2008")
+        controls(h, prague10).onSelect(controls(h, prague10).available.first { it.id == "cuzk-p2006-2008" })
+        assertThat(h.prefs.historicEpoch).isEqualTo("cuzk-2008")
+        // Zooming in shows that year.
+        assertThat(controls(h, prague).effective?.id).isEqualTo("cuzk-2008")
+    }
+
+    @Test fun `a period stays listed while one of its years has data and leaves when all are empty`() {
+        val h = Holder(MapLayerPrefs(historic = true, historicEpoch = "cuzk-2004"))
+        val some = HistoricControls.of(h.prefs, prague10, h.update, {}, noData = setOf("cuzk-2003", "cuzk-2004"))
+        assertThat(some.available.map { it.id }).contains("cuzk-p2003-2005")
+        val none = HistoricControls.of(h.prefs, prague10, h.update, {}, noData = setOf("cuzk-2003", "cuzk-2004", "cuzk-2005"))
+        assertThat(none.available.map { it.id }).doesNotContain("cuzk-p2003-2005")
+        assertThat(none.fellBack).isTrue()
+    }
+
     @Test fun `current roads stay on top by default and the switch is shared and persisted`() {
         val h = Holder()
         assertThat(controls(h, prague).roadsOnTop).isTrue()

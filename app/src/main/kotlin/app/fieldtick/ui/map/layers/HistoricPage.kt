@@ -25,6 +25,7 @@ import app.fieldtick.designsystem.FtTimelineStop
 import app.fieldtick.map.HistoricCoverage
 import app.fieldtick.map.HistoricEpoch
 import app.fieldtick.map.HistoricImagery
+import app.fieldtick.map.HistoricPeriods
 import app.fieldtick.map.MapViewport
 import app.fieldtick.ui.map.GeologyOpacity
 import app.fieldtick.ui.map.LayerSwitch
@@ -50,9 +51,11 @@ internal class HistoricControls(
     val onRoadsOnTop: (Boolean) -> Unit = {},
     /** The oldest year of the epochs in view that need a closer zoom than the map has now (null when none is held back). */
     val zoomInYear: String? = null,
+    /** What the map draws for [effective]: the same epoch, or (from a distance) the period's years with the chosen year on top. */
+    val drawn: HistoricEpoch? = effective,
 ) {
     /** The chosen epoch is not drawn because the view has no imagery of it. */
-    val fellBack: Boolean get() = effective != null && chosenId.isNotEmpty() && effective.id != chosenId
+    val fellBack: Boolean get() = effective != null && chosenId.isNotEmpty() && !HistoricPeriods.holds(effective, chosenId)
 
     /** The map control shows while the layer is on and has something to pick. */
     val showOnMap: Boolean get() = enabled && effective != null
@@ -71,16 +74,20 @@ internal class HistoricControls(
             noData: Set<String> = emptySet(),
         ): HistoricControls {
             val inView = HistoricCoverage.withoutEmpty(HistoricImagery.availableFor(viewport?.bounds), noData)
-            val available = HistoricImagery.atZoom(inView, viewport?.zoom)
-            val held = inView - available.toSet()
+            val years = HistoricImagery.atZoom(inView, viewport?.zoom)
+            val held = inView - years.toSet()
+            // From a distance the years of a period are one timeline entry (their patches together cover the view).
+            val available = if (HistoricPeriods.showsPeriods(viewport?.zoom)) HistoricPeriods.collapse(years) else years
+            val effective = HistoricPeriods.effective(available, prefs.historicEpoch)
             return HistoricControls(
                 enabled = prefs.historic,
                 available = available,
-                effective = HistoricImagery.effective(available, prefs.historicEpoch),
+                effective = effective,
+                drawn = effective?.let { HistoricPeriods.rendered(it, prefs.historicEpoch) },
                 chosenId = prefs.historicEpoch,
                 opacity = opacity,
                 onEnabled = { v -> onPrefs { it.copy(historic = v) } },
-                onSelect = { e -> onPrefs { it.copy(historicEpoch = e.id) } },
+                onSelect = { e -> onPrefs { it.copy(historicEpoch = HistoricPeriods.storedId(e, it.historicEpoch)) } },
                 onOpacityLive = onLive,
                 onOpacityCommit = { v -> onLive(v); onPrefs { it.copy(historicOpacity = v) } },
                 roadsOnTop = prefs.historicRoads,

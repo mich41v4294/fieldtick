@@ -28,7 +28,7 @@ class MapLayerPrefsStoreTest {
         // DataStores on one file are not allowed and UiPrefsStore.prefs would swallow that error as "defaults".
         val firstScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val first = UiPrefsStore(PreferenceDataStoreFactory.create(scope = firstScope) { file })
-        first.update { it.withMapLayerPrefs(it.mapLayerPrefs().copy(track = false, finds = false, lidar = true, lidarOpacity = 0.3f, pinned = listOf(ProspectingLayer.COVERAGE))) }
+        first.update { it.withMapLayerPrefs(it.mapLayerPrefs().copy(track = false, finds = false, lidar = true, lidarOpacity = 0.3f, pinned = listOf(app.fieldtick.map.layers.LayerId.COVERAGE))) }
         firstScope.coroutineContext[Job]!!.cancelAndJoin()
 
         val reopened = UiPrefsStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { file })
@@ -38,7 +38,7 @@ class MapLayerPrefsStoreTest {
         assertThat(p.heat).isTrue()
         assertThat(p.lidar).isTrue()
         assertThat(p.lidarOpacity).isEqualTo(0.3f)
-        assertThat(p.pinned).containsExactly(ProspectingLayer.COVERAGE)
+        assertThat(p.pinned).containsExactly(app.fieldtick.map.layers.LayerId.COVERAGE)
     }
 
     @Test fun `an older prefs file without the map keys keeps every other setting and gets today's defaults`() = runTest {

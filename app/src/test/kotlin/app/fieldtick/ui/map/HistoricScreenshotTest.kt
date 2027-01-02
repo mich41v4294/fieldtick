@@ -12,7 +12,7 @@ import app.fieldtick.map.HistoricImagery
 import app.fieldtick.map.MapViewport
 import app.fieldtick.ui.map.layers.HistoricControls
 import app.fieldtick.ui.map.layers.HistoricMapControl
-import app.fieldtick.ui.map.layers.HistoricSection
+import app.fieldtick.ui.map.layers.HistoricBackgroundBlock
 import app.fieldtick.ui.map.layers.MapLayerPrefs
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
@@ -37,11 +37,11 @@ class HistoricScreenshotTest {
     private val variants = ScreenshotMatrix.variants(fontScales = listOf(1.0f, 2.0f))
 
     @Test fun sheetSection() = ScreenshotMatrix.capture(compose, "historic_section", variants) {
-        Column { HistoricSection(controls(50.08, 14.42)) }
+        Column { HistoricBackgroundBlock(controls(50.08, 14.42)) }
     }
 
     @Test fun sheetSectionEmpty() = ScreenshotMatrix.capture(compose, "historic_section_empty", ScreenshotMatrix.variants(fontScales = listOf(1.0f))) {
-        Column { HistoricSection(controls(40.4, -3.7)) }
+        Column { HistoricBackgroundBlock(controls(40.4, -3.7)) }
     }
 
     @Test fun mapControl() = ScreenshotMatrix.capture(compose, "historic_map_control", variants) {

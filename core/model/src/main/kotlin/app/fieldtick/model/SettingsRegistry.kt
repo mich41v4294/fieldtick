@@ -108,6 +108,8 @@ object SettingsRegistry {
         const val MAP_PINNED_LAYERS = "finds,track,survey_heat,coverage"
         /** Map tab: sections of the Prospecting page the user opened (`id:1`) or closed (`id:0`), comma-separated. */
         const val MAP_SECTIONS = ""
+        const val MAP_ACTIVE_STYLE = ""
+        const val MAP_USER_STYLES = ""
         /** Map tab: the on-map legend is open (it starts collapsed to a small pill). */
         const val MAP_LEGEND_OPEN = false
         /** Map tab: the historic imagery layer is on, the epoch (catalogue id, empty = none chosen yet) and its opacity. */
@@ -338,6 +340,8 @@ object SettingsRegistry {
         ui("mapQuickChips", SettingType.BOOLEAN, UiDefaults.MAP_QUICK_CHIPS, emptyList(), "settings_title"),
         ui("mapPinnedLayers", SettingType.STRING, UiDefaults.MAP_PINNED_LAYERS, emptyList(), "settings_title"),
         ui("mapSections", SettingType.STRING, UiDefaults.MAP_SECTIONS, emptyList(), "settings_title"),
+        ui("mapActiveStyle", SettingType.STRING, UiDefaults.MAP_ACTIVE_STYLE, emptyList(), "settings_title"),
+        ui("mapUserStyles", SettingType.STRING, UiDefaults.MAP_USER_STYLES, emptyList(), "settings_title"),
         ui("mapLegendOpen", SettingType.BOOLEAN, UiDefaults.MAP_LEGEND_OPEN, emptyList(), "settings_title"),
         ui("mapShowHistoric", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_HISTORIC, emptyList(), "settings_title"),
         ui("mapHistoricEpoch", SettingType.STRING, UiDefaults.MAP_HISTORIC_EPOCH, emptyList(), "settings_title"),

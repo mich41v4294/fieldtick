@@ -69,11 +69,11 @@ class MapLayersSheetInteractionTest {
     fun layersButtonOpensTheSheetAndTogglesItClosed() {
         showMapContent(layersOpen = false)
         compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Prospecting layers", substring = true).assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Map layers", substring = true).assertIsEnabled().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("ft_map_sheet").assertExists()
         // The button stays enabled while open and closes the sheet on the next tap.
-        compose.onNodeWithContentDescription("Prospecting layers", substring = true).assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Map layers", substring = true).assertIsEnabled().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
     }

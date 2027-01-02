@@ -180,10 +180,22 @@ import app.fieldtick.ui.adaptive.aboveHinge
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.live.FindSavedSnackbarContent
 import app.fieldtick.ui.live.FindSavedVisuals
+import app.fieldtick.map.layers.LayerId
+import app.fieldtick.map.layers.LayerSelection
+import app.fieldtick.map.layers.LayerStatusEngine
+import app.fieldtick.map.layers.LayerStyles
+import app.fieldtick.ui.map.layers.AdvancedPage
 import app.fieldtick.ui.map.layers.BaseMapChoice
-import app.fieldtick.ui.map.layers.BaseMapFab
-import app.fieldtick.ui.map.layers.BaseMapPage
-import app.fieldtick.ui.map.layers.BaseMapPillButton
+import app.fieldtick.ui.map.layers.BaseMapTile
+import app.fieldtick.ui.map.layers.LayerInputs
+import app.fieldtick.ui.map.layers.LayersPillButton
+import app.fieldtick.ui.map.layers.LayersScreen
+import app.fieldtick.ui.map.layers.StyleActions
+import app.fieldtick.ui.map.layers.StylesModel
+import app.fieldtick.ui.map.layers.StylesPage
+import app.fieldtick.ui.map.layers.applyStyle
+import app.fieldtick.ui.map.layers.layerName
+import app.fieldtick.ui.map.layers.styleTitle
 import app.fieldtick.ui.map.layers.GeologyControls
 import app.fieldtick.ui.map.layers.HistoricControls
 import app.fieldtick.ui.map.layers.HistoricMapControl
@@ -191,19 +203,18 @@ import app.fieldtick.ui.map.layers.OverlaySwitchControls
 import app.fieldtick.ui.map.layers.LayerButtons
 import app.fieldtick.ui.map.layers.LayerControls
 import app.fieldtick.ui.map.layers.LayerSnapshot
-import app.fieldtick.ui.map.layers.LayersPage
 import app.fieldtick.ui.map.layers.LayersSheetState
 import app.fieldtick.ui.map.layers.LegendRules
 import app.fieldtick.ui.map.layers.MapLayerPrefs
 import app.fieldtick.ui.map.layers.MapLayersSheetHost
 import app.fieldtick.ui.map.layers.MapLegend
-import app.fieldtick.ui.map.layers.ProspectingButton
-import app.fieldtick.ui.map.layers.ProspectingLayer
-import app.fieldtick.ui.map.layers.ProspectingPage
 import app.fieldtick.ui.map.layers.QuickChipRow
 import app.fieldtick.ui.map.layers.QuickChips
 import app.fieldtick.ui.map.layers.failingLayers
+import app.fieldtick.ui.map.layers.BaseMapFooter
 import app.fieldtick.ui.map.layers.labelRes
+import app.fieldtick.ui.map.layers.titleRes
+import androidx.compose.ui.res.pluralStringResource
 import app.fieldtick.ui.map.layers.lidarProviderFor
 import app.fieldtick.ui.map.layers.mapLayerPrefs
 import app.fieldtick.ui.map.layers.withMapLayerPrefs
@@ -601,8 +612,8 @@ internal fun MapContent(
     nowMs: Long = System.currentTimeMillis(),
     initialLayers: MapLayers = MapLayers(),
     layersOpen: Boolean = false,
-    /** Which page [layersOpen] opens (the old meaning of `layersOpen` is the Prospecting page). */
-    layersPage: LayersPage = LayersPage.PROSPECTING,
+    /** Which screen [layersOpen] opens. */
+    layersScreen: LayersScreen = LayersScreen.STYLES,
     /** Persisted layer choices (own-data switches, pins, LiDAR opacity, section/legend state) and how to change them atomically. */
     layerPrefs: MapLayerPrefs = MapLayerPrefs(),
     onLayerPrefs: ((MapLayerPrefs) -> MapLayerPrefs) -> Unit = {},
@@ -672,7 +683,7 @@ internal fun MapContent(
         )
     }
     val baseStyle = state.settings.map.style
-    val baseChoice = BaseMapChoice(baseStyle, layerState.tourist)
+    val baseChoice = BaseMapChoice(baseStyle, layerState.tourist, layerPrefs.historic)
     val layers = remember(layerState, baseChoice) { layerState.copy(satellite = baseChoice.satelliteOverlay) }
     // The saved prefs arrive a moment after the first frame: adopt them when they differ from what this screen started with.
     var adoptedPrefs by remember { mutableStateOf(layerPrefs) }
@@ -703,11 +714,11 @@ internal fun MapContent(
     var showLayers by rememberSaveable { mutableStateOf(layersOpen) }
     // The unified search (own data, offline gazetteer, online places, coordinates, community) replaces the top bar while open.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
-    var layersPageState by rememberSaveable { mutableStateOf(layersPage) }
-    val pressLayers: (LayersPage) -> Unit = { p ->
-        val next = LayersSheetState(showLayers, layersPageState).press(p)
+    var layersScreenState by rememberSaveable { mutableStateOf(layersScreen) }
+    val pressLayers: () -> Unit = {
+        val next = LayersSheetState(showLayers, layersScreenState).press()
         showLayers = next.open
-        layersPageState = next.page
+        layersScreenState = next.screen
     }
     var liveLidarOpacity by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(layerPrefs.lidarOpacity) { liveLidarOpacity = null }
@@ -1030,9 +1041,9 @@ internal fun MapContent(
     val contoursPlugin = remember(contoursOn) { if (contoursOn) WmsOverlayMapPlugin(WmsOverlayGroup.CONTOURS) else null }
     val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin, peakPlugin, geologyPlugin, historicPlugin, protectedPlugin, cadastrePlugin, contoursPlugin) {
         // The coverage plugin goes last: it draws on top and gets the taps first while an area is being drawn.
-        // The geology overlay goes first: its layer sits lowest and its tap handler runs last, so everything else wins the tap.
-        // The historic raster comes before the protected areas, so the protected-area hatching draws over old imagery.
-        listOfNotNull(geologyPlugin, historicPlugin, protectedPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + listOfNotNull(contoursPlugin, cadastrePlugin) + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
+        // The geology overlay sits low and its tap handler runs last, so everything else wins the tap.
+        // The historic imagery is a background: it comes first, so geology and the protected-area hatching always draw over it.
+        listOfNotNull(historicPlugin, geologyPlugin, protectedPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + listOfNotNull(contoursPlugin, cadastrePlugin) + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
     }
     val optionalAttributions = MapLayerProviders.enabled(layers.toLayerSelection())
         .filterNot { provider ->
@@ -1180,26 +1191,28 @@ internal fun MapContent(
             val groupShownNow by GroupMapVisibility.shown(locateContext).collectAsStateWithLifecycle()
             // Layers still being indexed count too: the imported layer must not vanish from the badge while it reloads.
             val hasImported = state.customLayers.isNotEmpty() || state.indexedCustomLayers.isNotEmpty() || state.indexingCustomLayers.isNotEmpty()
+            // One evaluation of every layer for this view (on / zoom / coverage / covered): the badge, the sheet, the chips, the legend and
+            // the timeline pill all read it, so they cannot disagree.
+            val communityOn = community.layers.filter { it.enabled }.mapNotNull { LayerId.ofCommunitySource(it.id) }.toSet()
+            val layerInputs = LayerInputs(
+                choice = baseChoice, layers = layers, prefs = layerPrefs, terrain3d = terrain3dEnabled, historyHeat = heat.enabled,
+                coverage = coverage?.ui?.enabled == true, group = inOuting && groupShownNow, imported = layers.custom && hasImported, communityOn = communityOn,
+            )
+            val layerReport = LayerStatusEngine.evaluate(
+                background = baseChoice.layer, on = layerInputs.on, bounds = heatViewport?.bounds, zoom = heatViewport?.zoom,
+                opacity = layerInputs::opacity,
+            )
             val snapshot = LayerSnapshot(
-                on = buildSet {
-                    if (layers.finds) add(ProspectingLayer.FINDS)
-                    if (layers.track) add(ProspectingLayer.TRACK)
-                    if (layers.heat) add(ProspectingLayer.SURVEY_HEAT)
-                    if (heat.enabled) add(ProspectingLayer.HISTORY_HEAT)
-                    if (coverage?.ui?.enabled == true) add(ProspectingLayer.COVERAGE)
-                    if (inOuting && groupShownNow) add(ProspectingLayer.GROUP)
-                    if (layers.custom && hasImported) add(ProspectingLayer.IMPORTED)
-                },
+                report = layerReport,
                 hasContent = buildSet {
-                    if (state.finds.isNotEmpty()) add(ProspectingLayer.FINDS)
-                    if (state.track.isNotEmpty()) { add(ProspectingLayer.TRACK); add(ProspectingLayer.SURVEY_HEAT) }
-                    add(ProspectingLayer.HISTORY_HEAT)
+                    if (state.finds.isNotEmpty()) add(LayerId.FINDS)
+                    if (state.track.isNotEmpty()) { add(LayerId.TRACK); add(LayerId.SURVEY_HEAT) }
+                    add(LayerId.HISTORY_HEAT)
                     val cov = coverage?.ui
-                    if (cov != null && (cov.enabled || cov.areas.isNotEmpty() || state.track.isNotEmpty())) add(ProspectingLayer.COVERAGE)
-                    if (inOuting) add(ProspectingLayer.GROUP)
-                    if (hasImported) add(ProspectingLayer.IMPORTED)
+                    if (cov != null && (cov.enabled || cov.areas.isNotEmpty() || state.track.isNotEmpty())) add(LayerId.COVERAGE)
+                    if (inOuting) add(LayerId.GROUP)
+                    if (hasImported) add(LayerId.IMPORTED)
                 },
-                communityOn = community.layers.count { it.enabled },
             )
             val pinReplacedText = androidx.compose.ui.platform.LocalResources.current
             val layerControls = LayerControls(
@@ -1207,13 +1220,14 @@ internal fun MapContent(
                 pinned = layerPrefs.pinned,
                 onToggle = { l, v ->
                     when (l) {
-                        ProspectingLayer.FINDS -> setLayers(layers.copy(finds = v))
-                        ProspectingLayer.TRACK -> setLayers(layers.copy(track = v))
-                        ProspectingLayer.SURVEY_HEAT -> setLayers(layers.copy(heat = v))
-                        ProspectingLayer.HISTORY_HEAT -> onHeat(heat.copy(enabled = v))
-                        ProspectingLayer.COVERAGE -> coverage?.setEnabled(v)
-                        ProspectingLayer.GROUP -> GroupMapVisibility.setShown(locateContext, v)
-                        ProspectingLayer.IMPORTED -> setLayers(layers.copy(custom = v))
+                        LayerId.FINDS -> setLayers(layers.copy(finds = v))
+                        LayerId.TRACK -> setLayers(layers.copy(track = v))
+                        LayerId.SURVEY_HEAT -> setLayers(layers.copy(heat = v))
+                        LayerId.HISTORY_HEAT -> onHeat(heat.copy(enabled = v))
+                        LayerId.COVERAGE -> coverage?.setEnabled(v)
+                        LayerId.GROUP -> GroupMapVisibility.setShown(locateContext, v)
+                        LayerId.IMPORTED -> setLayers(layers.copy(custom = v))
+                        else -> Unit
                     }
                 },
                 onPin = { l, pin ->
@@ -1228,7 +1242,7 @@ internal fun MapContent(
                     }
                 },
             )
-            // The badge counts the map overlays that are switched on. It rises at once but falls only after the count has
+            // The badge counts the overlays that are on. It rises at once but falls only after the count has
             // held for a moment, so layers that reload for an instant (imported, community) don't make it flicker.
             val rawActiveCount = snapshot.activeCount
             val shownActiveCount = remember { androidx.compose.runtime.mutableIntStateOf(rawActiveCount) }
@@ -1237,13 +1251,34 @@ internal fun MapContent(
                 shownActiveCount.intValue = rawActiveCount
             }
             val buttons = LayerButtons(
-                sheet = LayersSheetState(showLayers, layersPageState),
+                sheet = LayersSheetState(showLayers, layersScreenState),
                 activeCount = shownActiveCount.intValue,
-                baseTile = baseChoice.tile,
-                baseError = failingLayers(layers, lidarState, satelliteState, terrainState, touristState).isNotEmpty(),
-                baseInPill = (maxWidth > maxHeight || shortScreen) && !community.enabled,
+                background = baseChoice.tile,
+                error = failingLayers(layers, lidarState, satelliteState, terrainState, touristState).isNotEmpty(),
                 onPress = pressLayers,
             )
+            // Map styles (presets): built-in and the user's own. Applying one sets the prefs-backed layers in one UiPrefs update and
+            // carries out the layers that live elsewhere (map style, 3D, history heat, community sources) right after it.
+            val userStyles = remember(layerPrefs.userStyles) { LayerStyles.decode(layerPrefs.userStyles) }
+            val allStyles = LayerStyles.builtIn + userStyles
+            val visibleHere = { id: LayerId -> layerReport[id].listed }
+            val activeStyle = LayerStyles.find(LayerStyles.activeId(layerInputs.selection, layerPrefs.activeStyle, allStyles, visibleHere).orEmpty(), userStyles)
+            val styleChanges = activeStyle?.let { LayerStyles.changes(layerInputs.selection, it, visibleHere).size } ?: 0
+            val applyStyle: (app.fieldtick.map.layers.LayerStyle) -> Unit = { style ->
+                val plan = LayerStyles.plan(style)
+                onLayerPrefs { it.applyStyle(plan, style.id) }
+                BaseMapTile.forLayer(plan.background).style?.let { if (it != baseStyle) onBaseMapStyle(it) }
+                val want3d = plan.layers[LayerId.TERRAIN_3D] == true
+                if (want3d != terrain3dEnabled) onTerrain3d(want3d, terrain3dExaggeration)
+                val wantHistoryHeat = plan.layers[LayerId.HISTORY_HEAT] == true
+                if (wantHistoryHeat != heat.enabled) onHeat(heat.copy(enabled = wantHistoryHeat))
+                for (l in community.layers) {
+                    val id = LayerId.ofCommunitySource(l.id) ?: continue
+                    val want = plan.layers[id] == true
+                    if (want != l.enabled) communityActions.onEnabled(l.id, want)
+                }
+            }
+            val communityNames = community.layers.mapNotNull { l -> LayerId.ofCommunitySource(l.id)?.let { it to l.info.displayName } }.toMap()
             // Top: search bar (or a compact actions pill) and one row of status chips under it.
             Column(
                 Modifier
@@ -1306,10 +1341,10 @@ internal fun MapContent(
                 }
                 if (!searching && !shortScreen && !sheetOpen && selectedFind == null && customPoint == null) {
                     val chips = QuickChips.visible(layerPrefs.pinned, snapshot.hasContent, layerPrefs.quickChips)
-                    if (chips.isNotEmpty()) QuickChipRow(layerControls, chips, onMore = { showLayers = true; layersPageState = LayersPage.PROSPECTING })
+                    if (chips.isNotEmpty()) QuickChipRow(layerControls, chips, onMore = { showLayers = true; layersScreenState = LayersScreen.ADVANCED })
                 }
                 // The historic imagery timeline: same state as the layers sheet (it hides while the sheet is open and shows there).
-                if (!searching && !sheetOpen && historicControls.showOnMap) {
+                if (!searching && !sheetOpen && historicControls.showOnMap && layerReport[LayerId.BG_HISTORIC].listed) {
                     HistoricMapControl(historicControls, Modifier.fillMaxWidth().semantics { testTag = "map_historic_timeline" })
                 }
                 if (controller.loadProblem && !searching) MapLoadBanner(controller, currentBaseMap = state.baseMap, onUseBaseMap = onBaseMapStyle)
@@ -1342,7 +1377,6 @@ internal fun MapContent(
                     actions = communityActions,
                     glove = glove,
                     onLocateUnavailable = onLocateUnavailable,
-                    baseMapButton = if (buttons.baseInPill) null else ({ mod -> BaseMapFab(buttons, mod) }),
                     terrain3d = terrain3d,
                     modifier = m,
                 )
@@ -1358,84 +1392,120 @@ internal fun MapContent(
                 // Area tools and the running sweep (their own card, so a navigation target can show at the same time).
                 if (coverage != null && !showLayers) CoverageBottomCard(coverage, Modifier.fillMaxWidth().padding(horizontal = 8.dp))
                 when {
-                    showLayers -> MapLayersSheetHost(
-                        page = layersPageState,
-                        onPage = { layersPageState = it },
-                        onClose = { showLayers = false },
-                        maxHeight = sheetMax,
-                        baseMap = {
-                            BaseMapPage(
-                                choice = baseChoice,
-                                onPick = { tile ->
-                                    val next = baseChoice.pick(tile)
-                                    if (next.style != baseStyle) onBaseMapStyle(next.style)
-                                    if (next.tourist != layerState.tourist) setLayers(layers.copy(tourist = next.tourist))
-                                },
-                                layers = layers,
-                                onLayers = setLayers,
-                                lidarState = lidarState,
-                                satelliteState = satelliteState,
-                                terrainState = terrainState,
-                                touristState = touristState,
-                                lidarProvider = lidarProviderFor(heatViewport?.bounds),
-                                lidarOpacity = layerPrefs.lidarOpacity,
-                                onLidarOpacityLive = { liveLidarOpacity = it },
-                                onLidarOpacityCommit = { v -> liveLidarOpacity = v; onLayerPrefs { it.copy(lidarOpacity = v) } },
-                                onOpenOffline = { showLayers = false; onOpenOfflineMaps() },
-                                onMapData = { showLayers = false; showMapData = true },
-                                extraTerrainControls = {
-                                    Terrain3dSection(terrain3d, terrain3dEnabled, terrain3dExaggeration, { on -> onTerrain3d(on, terrain3dExaggeration) }, { v -> onTerrain3d(terrain3dEnabled, v) }, glove)
-                                },
-                                historic = historicControls,
-                            )
-                        },
-                        prospecting = {
-                            ProspectingPage(
-                                layers = layers,
-                                onLayers = setLayers,
-                                prefs = layerPrefs,
-                                onPrefs = onLayerPrefs,
-                                controls = layerControls,
-                                community = community,
-                                communityActions = communityActions,
-                                onClose = { showLayers = false },
-                                heat = heat,
-                                onHeat = onHeat,
-                                heatSessions = heatSessions,
-                                heatDetectors = heatDetectors,
-                                onHeatOpacity = { liveHeatOpacity = it },
-                                customAreas = CustomAreasInfo(
-                                    loaded = state.customAreaCounts,
-                                    progress = state.indexingCustomLayers.associate { it.id to it.progress },
-                                    failedNames = state.failedCustomLayers,
-                                ),
-                                hasImported = hasImported,
-                                coverage = coverage,
-                                onDrawArea = { showLayers = false; coverage?.startDrawing() },
-                                onPickImported = {
-                                    showLayers = false
-                                    coverage?.startPicking { at ->
-                                        val st = latestState
-                                        ImportedAreas.at(at.lat, at.lon, st.customLayers, st.indexedCustomLayers, hiddenAreaLayers.mapNotNull { it.toLongOrNull() }.toSet())
-                                    }
-                                },
-                                group = group,
-                                inOuting = inOuting,
-                                onImportGpx = { showLayers = false; onImportGpx() },
-                                protectedAreas = OverlaySwitchControls(protectedOn) { v -> onLayerPrefs { it.copy(protectedAreas = v) } },
-                                cadastre = OverlaySwitchControls(cadastreOn) { v -> onLayerPrefs { it.copy(cadastre = v) } },
-                                contours = OverlaySwitchControls(contoursOn) { v -> onLayerPrefs { it.copy(contours = v) } },
-                                geology = GeologyControls(
-                                    enabled = geologyOn,
-                                    opacity = liveGeologyOpacity ?: layerPrefs.geologyOpacity,
-                                    onEnabled = { v -> onLayerPrefs { it.copy(geology = v) } },
-                                    onOpacityLive = { liveGeologyOpacity = it },
-                                    onOpacityCommit = { v -> liveGeologyOpacity = v; onLayerPrefs { it.copy(geologyOpacity = v) } },
-                                    onOpenSource = { openPointLink("https://macrostrat.org/map") },
-                                ),
-                            )
-                        },
-                    )
+                    showLayers -> {
+                        val bgName = stringResource(baseChoice.tile.titleRes())
+                        val onCount = layerReport.onCount
+                        val notShowing = layerReport.notShowing.size
+                        val summary = pluralStringResource(R.plurals.ft_map_header_overlays, onCount, bgName, onCount).let {
+                            if (notShowing > 0) stringResource(R.string.ft_map_header_join, it, stringResource(R.string.ft_map_header_not_showing, notShowing)) else it
+                        }
+                        val stylesSubtitle = activeStyle?.let { st ->
+                            if (styleChanges > 0) pluralStringResource(R.plurals.ft_map_header_style_changes, styleChanges, styleTitle(st), styleChanges) else styleTitle(st)
+                        } ?: summary
+                        MapLayersSheetHost(
+                            screen = layersScreenState,
+                            title = stringResource(if (layersScreenState == LayersScreen.STYLES) R.string.ft_map_styles_title else R.string.ft_map_advanced_title),
+                            subtitle = if (layersScreenState == LayersScreen.STYLES) stylesSubtitle else summary,
+                            onBack = { layersScreenState = LayersScreen.STYLES },
+                            onClose = { showLayers = false },
+                            maxHeight = sheetMax,
+                            footer = {
+                                BaseMapFooter(baseChoice, layers, lidarState, satelliteState, terrainState, touristState, onMapData = { showLayers = false; showMapData = true })
+                            },
+                        ) {
+                            when (layersScreenState) {
+                                LayersScreen.STYLES -> StylesPage(
+                                    StylesModel(allStyles, activeStyle?.id, styleChanges, layerReport, communityNames, canSaveMore = userStyles.size < LayerStyles.MAX_USER_STYLES),
+                                    StyleActions(
+                                        onApply = applyStyle,
+                                        onReset = { activeStyle?.let(applyStyle) },
+                                        onSave = { name ->
+                                            val selection = layerInputs.selection
+                                            onLayerPrefs { p ->
+                                                val mine = LayerStyles.decode(p.userStyles)
+                                                val id = LayerStyles.newUserId(mine)
+                                                val saved = LayerStyles.save(mine, LayerStyles.capture(id, name, selection))
+                                                if (saved == null) p else p.copy(userStyles = LayerStyles.encode(saved), activeStyle = id)
+                                            }
+                                        },
+                                        onRename = { id, name -> onLayerPrefs { p -> p.copy(userStyles = LayerStyles.encode(LayerStyles.rename(LayerStyles.decode(p.userStyles), id, name))) } },
+                                        onDelete = { id ->
+                                            onLayerPrefs { p ->
+                                                p.copy(userStyles = LayerStyles.encode(LayerStyles.delete(LayerStyles.decode(p.userStyles), id)), activeStyle = if (p.activeStyle == id) "" else p.activeStyle)
+                                            }
+                                        },
+                                        onAdvanced = { layersScreenState = LayersScreen.ADVANCED },
+                                    ),
+                                )
+                                LayersScreen.ADVANCED -> AdvancedPage(
+                                    report = layerReport,
+                                    communityNames = communityNames,
+                                    choice = baseChoice,
+                                    onPickBackground = { tile ->
+                                        val next = baseChoice.pick(tile)
+                                        if (next.style != baseStyle) onBaseMapStyle(next.style)
+                                        layerState = layerState.copy(tourist = next.tourist)
+                                        onLayerPrefs { it.copy(tourist = next.tourist, historic = next.historic) }
+                                    },
+                                    layers = layers,
+                                    onLayers = setLayers,
+                                    prefs = layerPrefs,
+                                    onPrefs = onLayerPrefs,
+                                    controls = layerControls,
+                                    lidarState = lidarState,
+                                    satelliteState = satelliteState,
+                                    terrainState = terrainState,
+                                    touristState = touristState,
+                                    lidarProvider = lidarProviderFor(heatViewport?.bounds),
+                                    lidarOpacity = layerPrefs.lidarOpacity,
+                                    onLidarOpacityLive = { liveLidarOpacity = it },
+                                    onLidarOpacityCommit = { v -> liveLidarOpacity = v; onLayerPrefs { it.copy(lidarOpacity = v) } },
+                                    onOpenOffline = { showLayers = false; onOpenOfflineMaps() },
+                                    terrain3dControls = {
+                                        Terrain3dSection(terrain3d, terrain3dEnabled, terrain3dExaggeration, { on -> onTerrain3d(on, terrain3dExaggeration) }, { v -> onTerrain3d(terrain3dEnabled, v) }, glove)
+                                    },
+                                    historic = historicControls,
+                                    community = community,
+                                    communityActions = communityActions,
+                                    onClose = { showLayers = false },
+                                    heat = heat,
+                                    onHeat = onHeat,
+                                    heatSessions = heatSessions,
+                                    heatDetectors = heatDetectors,
+                                    onHeatOpacity = { liveHeatOpacity = it },
+                                    customAreas = CustomAreasInfo(
+                                        loaded = state.customAreaCounts,
+                                        progress = state.indexingCustomLayers.associate { it.id to it.progress },
+                                        failedNames = state.failedCustomLayers,
+                                    ),
+                                    hasImported = hasImported,
+                                    coverage = coverage,
+                                    onDrawArea = { showLayers = false; coverage?.startDrawing() },
+                                    onPickImported = {
+                                        showLayers = false
+                                        coverage?.startPicking { at ->
+                                            val st = latestState
+                                            ImportedAreas.at(at.lat, at.lon, st.customLayers, st.indexedCustomLayers, hiddenAreaLayers.mapNotNull { it.toLongOrNull() }.toSet())
+                                        }
+                                    },
+                                    group = group,
+                                    inOuting = inOuting,
+                                    onImportGpx = { showLayers = false; onImportGpx() },
+                                    geology = GeologyControls(
+                                        enabled = geologyOn,
+                                        opacity = liveGeologyOpacity ?: layerPrefs.geologyOpacity,
+                                        onEnabled = { v -> onLayerPrefs { it.copy(geology = v) } },
+                                        onOpacityLive = { liveGeologyOpacity = it },
+                                        onOpacityCommit = { v -> liveGeologyOpacity = v; onLayerPrefs { it.copy(geologyOpacity = v) } },
+                                        onOpenSource = { openPointLink("https://macrostrat.org/map") },
+                                    ),
+                                    protectedAreas = OverlaySwitchControls(protectedOn) { v -> onLayerPrefs { it.copy(protectedAreas = v) } },
+                                    cadastre = OverlaySwitchControls(cadastreOn) { v -> onLayerPrefs { it.copy(cadastre = v) } },
+                                    contours = OverlaySwitchControls(contoursOn) { v -> onLayerPrefs { it.copy(contours = v) } },
+                                )
+                            }
+                        }
+                    }
                     community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null) ->
                         CommunitySheet(community, cColors, nowMs, communityActions, sheetMax)
                     geologyOn && geologyId.state != GeologyCardState.Hidden && customPoint == null && selectedFind == null -> GeologyCard(
@@ -1646,7 +1716,7 @@ private fun MapTopBar(
     }
 }
 
-/** Prospecting layers (badge = overlays on; highlighted while its page is open), Base map in landscape, and the overflow menu. */
+/** The layers button (badge = overlays on; highlighted while its sheet is open) and the overflow menu. */
 @Composable
 private fun MapBarActions(
     buttons: LayerButtons,
@@ -1658,8 +1728,7 @@ private fun MapBarActions(
     val size = if (LocalGloveMode.current) 56.dp else 48.dp
     var menu by remember { mutableStateOf(false) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (buttons.baseInPill) BaseMapPillButton(buttons, size)
-        ProspectingButton(buttons, size)
+        LayersPillButton(buttons, size)
         Box {
             FtIconButton(
                 icon = Icons.Rounded.MoreVert,
@@ -1708,8 +1777,6 @@ private fun MapFloatingControls(
     actions: CommunityActions,
     glove: Boolean,
     onLocateUnavailable: () -> Unit,
-    /** The Base map button of the control column (null when it sits in the top pill). */
-    baseMapButton: (@Composable (Modifier) -> Unit)? = null,
     /** The tilted 3D view's Tilt / Reset buttons (drawn only while that view is on). */
     terrain3d: Terrain3dController? = null,
     modifier: Modifier = Modifier,
@@ -1718,7 +1785,6 @@ private fun MapFloatingControls(
     Column(modifier, horizontalAlignment = Alignment.End) {
         MapCompassButton(controller, orientation, onOrientationChange, glove, Modifier.padding(bottom = m.groupGap))
         if (terrain3d != null && !compact) Terrain3dButtons(terrain3d, glove, Modifier.padding(bottom = m.groupGap))
-        if (baseMapButton != null && !compact) baseMapButton(Modifier.padding(bottom = m.groupGap))
         if (!compact) {
             MapZoomGroup(controller, glove)
             Spacer(Modifier.size(m.groupGap))

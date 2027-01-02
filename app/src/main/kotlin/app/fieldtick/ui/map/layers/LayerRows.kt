@@ -76,146 +76,11 @@ import app.fieldtick.designsystem.FtSectionHeader
 import app.fieldtick.designsystem.FtSpacing
 
 /** Name of a tile (shown under it, spoken by TalkBack). */
-@Composable
-internal fun BaseMapTile.title(): String = stringResource(
-    when (this) {
-        BaseMapTile.TOPO -> R.string.ft_map_tile_topo
-        BaseMapTile.STANDARD -> R.string.ft_map_tile_standard
-        BaseMapTile.SATELLITE -> R.string.ft_map_tile_satellite
-        BaseMapTile.TOURIST -> R.string.ft_map_tile_tourist
-    },
-)
-
-/**
- * The Base map page: what the ground looks like. Map type tiles (one choice), Terrain (relief and LiDAR with its own opacity),
- * Offline maps, and the "Map not loading? Report it" footer, which is always there.
- */
-@Composable
-internal fun BaseMapPage(
-    choice: BaseMapChoice,
-    onPick: (BaseMapTile) -> Unit,
-    layers: MapLayers,
-    onLayers: (MapLayers) -> Unit,
-    lidarState: LidarLayerState,
-    satelliteState: MapLayerState,
-    terrainState: MapLayerState,
-    touristState: MapLayerState,
-    lidarProvider: LidarProvider?,
-    lidarOpacity: Float,
-    onLidarOpacityLive: (Float) -> Unit,
-    onLidarOpacityCommit: (Float) -> Unit,
-    onOpenOffline: () -> Unit,
-    onMapData: () -> Unit,
-    /** Slot at the end of the Terrain section (the 3D terrain switch and exaggeration slider plug in here). */
-    extraTerrainControls: @Composable () -> Unit = {},
-    /** The historic imagery section (switch, timeline, opacity); null where a preview does not need it. */
-    historic: HistoricControls? = null,
-) {
-    Column {
-        FtSectionHeader(stringResource(R.string.ft_map_section_map_type), padding = PaddingValues(start = FtSpacing.xl - FtSpacing.xs, end = FtSpacing.xl - FtSpacing.xs, top = FtSpacing.m, bottom = FtSpacing.xs))
-        BaseMapTiles(choice, onPick)
-        // Errors belong to the tile that is showing: the reason in words, in the error colour.
-        val tileError = when {
-            choice.tile == BaseMapTile.SATELLITE && layers.satellite && satelliteState.status == MapLayerStatus.ERROR -> mapLayerStatusText(MapLayerKind.SATELLITE, satelliteState)
-            choice.tile == BaseMapTile.TOURIST && touristState.status == MapLayerStatus.ERROR -> mapLayerStatusText(MapLayerKind.TOURIST, touristState)
-            else -> null
-        }
-        if (choice.tile == BaseMapTile.SATELLITE) {
-            Text(
-                tileError ?: stringResource(R.string.ft_map_tile_satellite_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (tileError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp).semantics { if (tileError != null) liveRegion = LiveRegionMode.Polite },
-            )
-        } else if (tileError != null) {
-            Text(tileError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-        }
-
-        FtSectionHeader(stringResource(R.string.ft_map_section_terrain), padding = PaddingValues(start = FtSpacing.xl - FtSpacing.xs, end = FtSpacing.xl - FtSpacing.xs, top = FtSpacing.m, bottom = FtSpacing.xs))
-        val reliefSubtitle = if (layers.terrain) mapLayerStatusText(MapLayerKind.TERRAIN, terrainState) else null
-        LayerSwitch(Icons.Rounded.GridOn, stringResource(R.string.ft_map_terrain_layer), reliefSubtitle, layers.terrain) { onLayers(layers.copy(terrain = it)) }
-        LidarRow(layers, onLayers, lidarState, lidarProvider)
-        if (layers.lidar) LidarOpacity(lidarOpacity, onLidarOpacityLive, onLidarOpacityCommit)
-        extraTerrainControls()
-
-        if (historic != null) HistoricSection(historic)
-
-        OfflineRow(onOpenOffline)
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-        BaseMapFooter(choice, layers, lidarState, satelliteState, terrainState, touristState, onMapData)
-    }
-}
-
-/** Tiles in a row; two per row at font scale 1.3+, one full-width row each at 1.8+ (no fixed heights, nothing clips). */
-@Composable
-private fun BaseMapTiles(choice: BaseMapChoice, onPick: (BaseMapTile) -> Unit) {
-    val scale = LocalDensity.current.fontScale
-    val perRow = when {
-        scale >= 1.8f -> 1
-        scale >= 1.3f -> 2
-        else -> 4
-    }
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in BaseMapTile.entries.chunked(perRow)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (tile in row) {
-                    BaseMapTileView(tile, selected = tile == choice.tile, wide = perRow == 1, onClick = { onPick(tile) }, modifier = Modifier.weight(1f))
-                }
-                // Keep the last tile of an odd row at the same width as the others.
-                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
+@androidx.annotation.StringRes
+internal fun BaseMapTile.titleRes(): Int = layer.titleRes()
 
 @Composable
-private fun BaseMapTileView(tile: BaseMapTile, selected: Boolean, wide: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val glove = LocalGloveMode.current
-    val name = tile.title()
-    val selectedText = stringResource(R.string.ft_map_tile_selected)
-    val outline = if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    val minSide = if (glove) 112.dp else 96.dp
-    val content: @Composable () -> Unit = {
-        Box {
-            TilePreview(tile, Modifier.then(if (wide) Modifier.size(64.dp) else Modifier.fillMaxWidth().heightIn(min = minSide - 28.dp).aspectRatio(1.25f)))
-            if (selected) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(20.dp),
-                ) {
-                    Icon(Icons.Rounded.Check, null, Modifier.padding(2.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
-        }
-    }
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = outline,
-        modifier = modifier
-            .heightIn(min = minSide)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics(mergeDescendants = true) {
-                contentDescription = name
-                if (selected) stateDescription = selectedText
-            },
-    ) {
-        if (wide) {
-            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                content()
-                Spacer(Modifier.size(12.dp))
-                Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            }
-        } else {
-            Column(Modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                content()
-                // Four tiles share the row: labelMedium keeps a long Czech or Slovak name ("Topografická") on one line instead of breaking mid-word.
-                Text(name, style = MaterialTheme.typography.labelMedium.let { if (name.length > 10) it.copy(fontSize = 11.sp, letterSpacing = 0.sp) else it }, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-    }
-}
+internal fun BaseMapTile.title(): String = stringResource(titleRes())
 
 /**
  * Drawn thumbnails (no bitmaps: they work offline, in any size, and cost nothing). The colours are map-style swatches (terrain,
@@ -223,8 +88,8 @@ private fun BaseMapTileView(tile: BaseMapTile, selected: Boolean, wide: Boolean,
  * the app theme and are deliberately not in `LevelPalette` or `MapPalette`.
  */
 @Composable
-private fun TilePreview(tile: BaseMapTile, modifier: Modifier) {
-    Canvas(modifier.clip(RoundedCornerShape(10.dp))) {
+internal fun TilePreview(tile: BaseMapTile, modifier: Modifier) {
+    Canvas(modifier) {
         val w = size.width
         val h = size.height
         when (tile) {
@@ -248,6 +113,12 @@ private fun TilePreview(tile: BaseMapTile, modifier: Modifier) {
                 drawRect(Color(0xFF7A6E4C), Offset(w * 0.55f, h * 0.1f), androidx.compose.ui.geometry.Size(w * 0.3f, h * 0.25f))
                 drawLine(Color(0xFFB8B096), Offset(0f, h * 0.7f), Offset(w, h * 0.5f), strokeWidth = 3f)
             }
+            BaseMapTile.HISTORIC -> {
+                drawRect(Color(0xFFC9BFA5))
+                drawRect(Color(0xFFA89F86), Offset(w * 0.05f, h * 0.1f), androidx.compose.ui.geometry.Size(w * 0.3f, h * 0.3f))
+                drawRect(Color(0xFF8E866F), Offset(w * 0.55f, h * 0.5f), androidx.compose.ui.geometry.Size(w * 0.35f, h * 0.4f))
+                drawLine(Color(0xFF6B6452), Offset(0f, h * 0.6f), Offset(w, h * 0.35f), strokeWidth = 2f)
+            }
             BaseMapTile.TOURIST -> {
                 drawRect(Color(0xFFEDE6CE))
                 drawRect(Color(0xFFC9DDB0), Offset(0f, h * 0.5f), androidx.compose.ui.geometry.Size(w, h * 0.5f))
@@ -259,7 +130,7 @@ private fun TilePreview(tile: BaseMapTile, modifier: Modifier) {
 }
 
 @Composable
-private fun LidarRow(layers: MapLayers, onLayers: (MapLayers) -> Unit, state: LidarLayerState, provider: LidarProvider?) {
+internal fun LidarRow(layers: MapLayers, onLayers: (MapLayers) -> Unit, state: LidarLayerState, provider: LidarProvider?) {
     val onFallback by LidarFailover.shared.onFallback.collectAsStateWithLifecycle()
     val subtitle = when {
         provider == null -> if (layers.lidar) lidarStatusText(state) else null
@@ -320,7 +191,7 @@ internal fun LidarOpacity(opacity: Float, onLive: (Float) -> Unit, onCommit: (Fl
 }
 
 @Composable
-private fun OfflineRow(onOpen: () -> Unit) {
+internal fun OfflineRow(onOpen: () -> Unit) {
     val glove = LocalGloveMode.current
     Row(
         Modifier

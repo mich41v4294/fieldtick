@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.fieldtick.R
+import app.fieldtick.map.layers.LayerId
 import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.ui.map.LayerSwitch
@@ -39,18 +40,10 @@ import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtIconButton
 
 /** String resource of a pinnable layer's name (the row title, the chip label and the pin description all use it). */
-internal fun ProspectingLayer.labelRes(): Int = when (this) {
-    ProspectingLayer.FINDS -> R.string.ft_map_chip_finds
-    ProspectingLayer.TRACK -> R.string.ft_map_chip_track
-    ProspectingLayer.SURVEY_HEAT -> R.string.ft_map_layer_heat
-    ProspectingLayer.HISTORY_HEAT -> R.string.ft_map_chip_history
-    ProspectingLayer.COVERAGE -> R.string.ft_map_chip_coverage
-    ProspectingLayer.GROUP -> R.string.ft_map_layer_group
-    ProspectingLayer.IMPORTED -> R.string.ft_map_section_imported
-}
+internal fun LayerId.labelRes(): Int = titleRes()
 
 @Composable
-internal fun ProspectingLayer.label(): String = stringResource(labelRes())
+internal fun LayerId.label(): String = stringResource(labelRes())
 
 /**
  * A collapsible group of the Prospecting page: `Title  "2 of 4 on"  [chevron]`. The header is one button with the expanded state
@@ -117,7 +110,7 @@ internal fun AdjustLink(layerName: String, open: Boolean, onToggle: () -> Unit, 
  */
 @Composable
 internal fun PinnableLayerRow(
-    layer: ProspectingLayer,
+    layer: LayerId,
     icon: ImageVector,
     subtitle: String?,
     checked: Boolean,

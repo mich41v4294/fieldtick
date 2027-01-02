@@ -22,6 +22,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
@@ -78,6 +83,25 @@ internal fun GalleryTimeline() {
             stops, selected, { selected = it }, compact = true, title = "Imagery year",
             trailing = { FtIconButton(Icons.Rounded.Close, "Close", onClick = {}) },
         )
+    }
+}
+
+/** FtThumbTile / FtThumbTileGrid (exclusive picture choice) and FtStyleCard (preset cards). */
+@Composable
+internal fun GalleryMapStyles() {
+    var tile by remember { mutableIntStateOf(0) }
+    val names = listOf("Topo", "Standard", "Satellite", "Tourist", "Historic")
+    val colors = listOf(Color(0xFFCFE0C0), Color(0xFFF2EFE9), Color(0xFF3B4A2C), Color(0xFFEDE6CE), Color(0xFFC9BFA5))
+    FtSection(header = "Picture choice", supporting = "One tile per option, a check on the chosen one; two per row from font scale 1.3, one per row from 1.8.") {
+        FtThumbTileGrid(names.size) { i, m, wide ->
+            FtThumbTile(names[i], tile == i, "Selected", { tile = i }, m, wide) { pm -> Box(pm.background(colors[i])) }
+        }
+    }
+    FtSection(header = "Style cards", supporting = "Presets with their layers; the chosen card can show how far the map has moved from it.") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtStyleCard("Field", "Topo · 3 layers", Icons.Rounded.Explore, listOf(Icons.Rounded.Route, Icons.Rounded.Place), false, "Selected", {}, Modifier.weight(1f))
+            FtStyleCard("Prospecting", "Topo · 6 layers", Icons.Rounded.Search, listOf(Icons.Rounded.Route, Icons.Rounded.Place, Icons.Rounded.Terrain), true, "Selected", {}, Modifier.weight(1f), badge = "+3 changes")
+        }
     }
 }
 

@@ -38,7 +38,7 @@ object LayerStyles {
         LayerStyle(FIELD, LayerId.BG_TOPO, setOf(LayerId.TRACK, LayerId.FINDS, LayerId.SURVEY_HEAT)),
         LayerStyle(
             PROSPECTING, LayerId.BG_TOPO,
-            setOf(LayerId.GEOLOGY, LayerId.LIDAR, LayerId.RELIEF, LayerId.TRACK, LayerId.FINDS, LayerId.SURVEY_HEAT),
+            setOf(LayerId.LIDAR, LayerId.TRACK, LayerId.FINDS, LayerId.SURVEY_HEAT),
         ),
         LayerStyle(HISTORY, LayerId.BG_HISTORIC, setOf(LayerId.TRACK, LayerId.FINDS)),
         LayerStyle(TERRAIN, LayerId.BG_SATELLITE, setOf(LayerId.LIDAR, LayerId.RELIEF, LayerId.TERRAIN_3D, LayerId.CONTOURS)),

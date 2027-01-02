@@ -30,10 +30,10 @@ class LayerStylesTest {
     @Test fun `no changes when the map matches, changes counted otherwise`() {
         val exact = sel(prospecting.background, *prospecting.layers.toTypedArray())
         assertThat(LayerStyles.changes(exact, prospecting)).isEmpty()
-        val changed = LayerSelection(LayerId.BG_SATELLITE, exact.on - LayerId.GEOLOGY + LayerId.CONTOURS)
+        val changed = LayerSelection(LayerId.BG_SATELLITE, exact.on - LayerId.LIDAR + LayerId.CONTOURS)
         val c = LayerStyles.changes(changed, prospecting)
         assertThat(c).hasSize(3)
-        assertThat(c).contains(StyleChange.Layer(LayerId.GEOLOGY, true))
+        assertThat(c).contains(StyleChange.Layer(LayerId.LIDAR, true))
         assertThat(c).contains(StyleChange.Layer(LayerId.CONTOURS, false))
     }
 
@@ -53,7 +53,9 @@ class LayerStylesTest {
         val plan = LayerStyles.plan(prospecting)
         assertThat(plan.background).isEqualTo(LayerId.BG_TOPO)
         assertThat(plan.layers.keys).containsExactlyElementsIn(LayerCatalog.styled.map { it.id })
-        assertThat(plan.layers[LayerId.GEOLOGY]).isTrue()
+        assertThat(plan.layers[LayerId.LIDAR]).isTrue()
+        assertThat(plan.layers[LayerId.GEOLOGY]).isFalse()
+        assertThat(plan.layers[LayerId.RELIEF]).isFalse()
         assertThat(plan.layers[LayerId.CADASTRE]).isFalse()
         assertThat(plan.layers).doesNotContainKey(LayerId.GROUP)
     }

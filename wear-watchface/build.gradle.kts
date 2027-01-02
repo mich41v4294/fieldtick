@@ -119,8 +119,10 @@ abstract class CheckWatchFaces : DefaultTask() {
     @TaskAction
     fun check() {
         val out = scratch.get().asFile.also { it.deleteRecursively(); it.mkdirs() }
-                exec.exec {
+        exec.exec {
             commandLine("python3", tools.get().file("gen_watchface.py").asFile.path, "--out", out.path)
+            // No __pycache__ inside the tools input directory, so the task stays up to date between runs.
+            environment("PYTHONDONTWRITEBYTECODE", "1")
         }
         val stale = flavours.get().filter { face ->
             val fresh = File(out, "$face/res/raw/watchface.xml")

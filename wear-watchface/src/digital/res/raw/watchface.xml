@@ -208,7 +208,7 @@
             <BoundingArc centerX="225" centerY="225" width="438" height="438" thickness="8" startAngle="228" endAngle="492"/>
             <Complication type="RANGED_VALUE">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="432" height="432" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="432" height="432" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
@@ -222,7 +222,7 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="432" height="432" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="432" height="432" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
@@ -240,11 +240,11 @@
             <BoundingArc centerX="225" centerY="225" width="418" height="418" thickness="8" startAngle="228" endAngle="492"/>
             <Complication type="RANGED_VALUE">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="229"><Stroke color="[CONFIGURATION.theme.4]" thickness="5" cap="ROUND"/><Transform target="endAngle" value="228 + 1 + 263 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"/></Arc>
+                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="229"><Stroke color="[CONFIGURATION.theme.0]" thickness="5" cap="ROUND" dashIntervals="34 8"/><Transform target="endAngle" value="228 + 1 + 263 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_hair" x="0" y="0" width="450" height="450" alpha="0">
@@ -254,11 +254,11 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="229"><Stroke color="[CONFIGURATION.theme.4]" thickness="5" cap="ROUND"/><Transform target="endAngle" value="228 + 1 + 263 * clamp((clamp([COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)), 0, 1)"/></Arc>
+                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="229"><Stroke color="[CONFIGURATION.theme.0]" thickness="5" cap="ROUND" dashIntervals="34 8"/><Transform target="endAngle" value="228 + 1 + 263 * clamp((clamp([COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)), 0, 1)"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_hair" x="0" y="0" width="450" height="450" alpha="0">
@@ -272,11 +272,11 @@
             <BoundingArc centerX="225" centerY="225" width="394" height="394" thickness="8" startAngle="228" endAngle="492"/>
             <Complication type="RANGED_VALUE">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="229"><Stroke color="[CONFIGURATION.theme.4]" thickness="5" cap="ROUND"/><Transform target="endAngle" value="228 + 1 + 263 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"/></Arc>
+                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="229"><Stroke color="[CONFIGURATION.theme.2]" thickness="5" cap="ROUND" dashIntervals="1 8"/><Transform target="endAngle" value="228 + 1 + 263 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_hair" x="0" y="0" width="450" height="450" alpha="0">
@@ -286,11 +286,11 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="229"><Stroke color="[CONFIGURATION.theme.4]" thickness="5" cap="ROUND"/><Transform target="endAngle" value="228 + 1 + 263 * clamp((clamp([COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)), 0, 1)"/></Arc>
+                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="229"><Stroke color="[CONFIGURATION.theme.2]" thickness="5" cap="ROUND" dashIntervals="1 8"/><Transform target="endAngle" value="228 + 1 + 263 * clamp((clamp([COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)), 0, 1)"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_hair" x="0" y="0" width="450" height="450" alpha="0">
@@ -306,7 +306,7 @@
                         <ListOption id="flex">
                             <PartText name="date" x="115" y="121" width="220" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.4]" weight="NORMAL">
+                                    <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
                                         <Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
                                     </Font>
                                 </Text>
@@ -316,7 +316,7 @@
                         <ListOption id="system">
                             <PartText name="date" x="115" y="121" width="220" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.4]" weight="MEDIUM">
+                                    <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.1]" weight="MEDIUM">
                                         <Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
                                     </Font>
                                 </Text>
@@ -326,7 +326,7 @@
                         <ListOption id="thin">
                             <PartText name="date" x="115" y="121" width="220" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.4]" weight="NORMAL">
+                                    <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
                                         <Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
                                     </Font>
                                 </Text>
@@ -336,7 +336,7 @@
                         <ListOption id="light">
                             <PartText name="date" x="115" y="121" width="220" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.4]" weight="NORMAL">
+                                    <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
                                         <Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
                                     </Font>
                                 </Text>
@@ -346,7 +346,7 @@
                         <ListOption id="condensed">
                             <PartText name="date" x="115" y="121" width="220" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.4]" weight="MEDIUM">
+                                    <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.1]" weight="MEDIUM">
                                         <Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
                                     </Font>
                                 </Text>
@@ -356,7 +356,7 @@
                         <ListOption id="serif">
                             <PartText name="date" x="115" y="121" width="220" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="serif" size="22" color="[CONFIGURATION.theme.4]" weight="MEDIUM">
+                                    <Font family="serif" size="22" color="[CONFIGURATION.theme.1]" weight="MEDIUM">
                                         <Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
                                     </Font>
                                 </Text>
@@ -366,7 +366,7 @@
                         <ListOption id="mono">
                             <PartText name="date" x="115" y="121" width="220" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="monospace" size="22" color="[CONFIGURATION.theme.4]" weight="MEDIUM">
+                                    <Font family="monospace" size="22" color="[CONFIGURATION.theme.1]" weight="MEDIUM">
                                         <Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
                                     </Font>
                                 </Text>
@@ -716,6 +716,10 @@
                     <RoundRectangle x="1" y="1" width="122" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="124" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="119" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.0]" thickness="3" dashIntervals="18 7"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <Group name="font1" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
                         <ListOption id="flex">
@@ -874,6 +878,10 @@
                     <RoundRectangle x="1" y="1" width="122" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="124" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="119" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.0]" thickness="3" dashIntervals="18 7"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <Group name="font3" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
                         <ListOption id="flex">
@@ -1024,6 +1032,10 @@
                 <PartDraw name="outline" x="0" y="10" width="124" height="76" alpha="0">
                     <RoundRectangle x="1" y="1" width="122" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
+                </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="124" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="119" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.0]" thickness="3" dashIntervals="18 7"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font5" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
@@ -1183,6 +1195,10 @@
                     <RoundRectangle x="1" y="1" width="122" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="124" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="119" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.0]" thickness="3" dashIntervals="18 7"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <Group name="font7" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
                         <ListOption id="flex">
@@ -1340,6 +1356,10 @@
                 <PartDraw name="outline" x="0" y="10" width="124" height="76" alpha="0">
                     <RoundRectangle x="1" y="1" width="122" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
+                </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="124" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="119" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.0]" thickness="3" dashIntervals="18 7"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font9" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
@@ -1499,6 +1519,10 @@
                     <RoundRectangle x="1" y="1" width="122" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="124" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="119" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.0]" thickness="3" dashIntervals="18 7"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <PartImage name="icon" x="36" y="22" width="52" height="52" tintColor="[CONFIGURATION.theme.4]">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]"/>
                     <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1513,6 +1537,10 @@
                     <RoundRectangle x="1" y="1" width="122" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="124" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="119" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.0]" thickness="3" dashIntervals="18 7"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <PartImage name="icon" x="36" y="22" width="52" height="52">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]"/>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
@@ -1526,6 +1554,10 @@
                 <PartDraw name="outline" x="0" y="10" width="124" height="76" alpha="0">
                     <RoundRectangle x="1" y="1" width="122" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
+                </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="124" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="119" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.0]" thickness="3" dashIntervals="18 7"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartImage name="photo" x="36" y="22" width="52" height="52">
                     <Image resource="[COMPLICATION.PHOTO_IMAGE]"/>
@@ -1544,6 +1576,10 @@
                 <PartDraw name="outline" x="0" y="10" width="140" height="76" alpha="0">
                     <RoundRectangle x="1" y="1" width="138" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
+                </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="140" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="135" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.4]" thickness="3"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font11" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
@@ -1703,6 +1739,10 @@
                     <RoundRectangle x="1" y="1" width="138" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="140" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="135" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.4]" thickness="3"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <Group name="font13" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
                         <ListOption id="flex">
@@ -1853,6 +1893,10 @@
                 <PartDraw name="outline" x="0" y="10" width="140" height="76" alpha="0">
                     <RoundRectangle x="1" y="1" width="138" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
+                </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="140" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="135" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.4]" thickness="3"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font15" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
@@ -2012,6 +2056,10 @@
                     <RoundRectangle x="1" y="1" width="138" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="140" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="135" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.4]" thickness="3"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <Group name="font17" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
                         <ListOption id="flex">
@@ -2169,6 +2217,10 @@
                 <PartDraw name="outline" x="0" y="10" width="140" height="76" alpha="0">
                     <RoundRectangle x="1" y="1" width="138" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
+                </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="140" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="135" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.4]" thickness="3"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font19" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
@@ -2328,6 +2380,10 @@
                     <RoundRectangle x="1" y="1" width="138" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="140" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="135" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.4]" thickness="3"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <PartImage name="icon" x="44" y="22" width="52" height="52" tintColor="[CONFIGURATION.theme.4]">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]"/>
                     <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -2342,6 +2398,10 @@
                     <RoundRectangle x="1" y="1" width="138" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
                 </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="140" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="135" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.4]" thickness="3"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
+                </PartDraw>
                 <PartImage name="icon" x="44" y="22" width="52" height="52">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]"/>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
@@ -2355,6 +2415,10 @@
                 <PartDraw name="outline" x="0" y="10" width="140" height="76" alpha="0">
                     <RoundRectangle x="1" y="1" width="138" height="74" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.5"/></RoundRectangle>
                     <Variant mode="AMBIENT" target="alpha" value="110" duration="0.6" startOffset="0"/>
+                </PartDraw>
+                <PartDraw name="ring_tie" x="0" y="10" width="140" height="76">
+                    <RoundRectangle x="2.5" y="2.5" width="135" height="71" cornerRadiusX="38" cornerRadiusY="38"><Stroke color="[CONFIGURATION.theme.4]" thickness="3"/></RoundRectangle>
+                    <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartImage name="photo" x="44" y="22" width="52" height="52">
                     <Image resource="[COMPLICATION.PHOTO_IMAGE]"/>

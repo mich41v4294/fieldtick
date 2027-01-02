@@ -71,6 +71,17 @@ class HistoricControlsTest {
         assertThat(controls(h, view(49.2, 17.0)).effective?.id).isEqualTo("cuzk-2009")
     }
 
+    @Test fun `a year probed empty in the view leaves the timeline and the choice falls back and survives`() {
+        val h = Holder(MapLayerPrefs(historic = true, historicEpoch = "cuzk-2000"))
+        val c = HistoricControls.of(h.prefs, prague, h.update, {}, noData = setOf("cuzk-2000"))
+        assertThat(c.available.map { it.id }).doesNotContain("cuzk-2000")
+        assertThat(c.effective?.id).isIn(listOf("cuzk-1999", "cuzk-2001"))
+        assertThat(c.fellBack).isTrue()
+        assertThat(h.prefs.historicEpoch).isEqualTo("cuzk-2000")
+        // Panning back (no empty year any more) restores the choice.
+        assertThat(controls(h, prague).effective?.id).isEqualTo("cuzk-2000")
+    }
+
     @Test fun `current roads stay on top by default and the switch is shared and persisted`() {
         val h = Holder()
         assertThat(controls(h, prague).roadsOnTop).isTrue()

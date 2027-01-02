@@ -53,6 +53,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -144,6 +145,9 @@ import app.fieldtick.map.ui.AttributionDialog
 import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.wms.WmsOverlayGroup
 import app.fieldtick.map.ui.GeologyMapPlugin
+import app.fieldtick.map.HistoricCoverage
+import app.fieldtick.map.HistoricCoverageProbes
+import app.fieldtick.map.HistoricImagery
 import app.fieldtick.map.ui.HistoricImageryPlugin
 import app.fieldtick.map.ui.WmsOverlayMapPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
@@ -1034,7 +1038,17 @@ internal fun MapContent(
     // Historic imagery (timeline): one epoch at a time, the one the shared prefs choose (or the nearest year available in view).
     var liveHistoricOpacity by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(layerPrefs.historicOpacity) { liveHistoricOpacity = null }
-    val historicControls = HistoricControls.of(layerPrefs, heatViewport, onLayerPrefs, { liveHistoricOpacity = it }, liveHistoricOpacity ?: layerPrefs.historicOpacity)
+    // Archive years with no imagery in the view are probed (only while the layer is on, after the camera rests) and left off the timeline.
+    val coverageRepository = HistoricCoverageProbes.repository
+    val coverageCell = if (layerPrefs.historic) HistoricCoverage.cellOf(heatViewport?.bounds, heatViewport?.zoom) else null
+    var coverageTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(coverageCell) {
+        val cell = coverageCell ?: return@LaunchedEffect
+        delay(HistoricCoverage.DEBOUNCE_MS)
+        if (coverageRepository.probe(cell, HistoricImagery.availableFor(cell.bounds))) coverageTick++
+    }
+    val historicNoData = remember(coverageCell, coverageTick) { coverageCell?.let { coverageRepository.noData(it, HistoricImagery.EPOCHS) }.orEmpty() }
+    val historicControls = HistoricControls.of(layerPrefs, heatViewport, onLayerPrefs, { liveHistoricOpacity = it }, liveHistoricOpacity ?: layerPrefs.historicOpacity, historicNoData)
     val historicEpoch = if (historicControls.enabled) historicControls.effective else null
     val historicPlugin = remember(historicEpoch?.id, historicControls.roadsOnTop) { historicEpoch?.let { HistoricImageryPlugin(it, historicControls.roadsOnTop) } }
     SideEffect { historicPlugin?.opacity = historicControls.opacity }

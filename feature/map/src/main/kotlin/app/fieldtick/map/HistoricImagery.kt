@@ -83,7 +83,12 @@ sealed interface HistoricTileSource {
         }
     }
 
-    /** A WMS GetMap in EPSG:3857, one request per tile. */
+    /**
+     * A WMS GetMap in EPSG:3857, one request per tile. [noDataTransparent] is for a service that covers an area only in part
+     * (the ČÚZK archive years): tiles are asked for with `TRANSPARENT=TRUE` (PNG), so no data shows the map below, the proxy
+     * also makes the scan's black collars transparent ([TileMasker.keyCollar]) and [HistoricCoverage] probes whether the view
+     * has imagery at all.
+     */
     data class Wms(
         val baseUrl: String,
         val layers: String,
@@ -94,8 +99,14 @@ sealed interface HistoricTileSource {
         val styles: String = "",
         override val extension: String = "jpg",
         override val tileSizePx: Int = 256,
+        val noDataTransparent: Boolean = false,
     ) : HistoricTileSource {
-        override fun tileUrl(z: Int, x: Int, y: Int): String = WmsTileUrl.build(baseUrl, layers, z, x, y, format, version, tileSizePx, styles)
+        override fun tileUrl(z: Int, x: Int, y: Int): String =
+            WmsTileUrl.build(baseUrl, layers, z, x, y, format, version, tileSizePx, styles, noDataTransparent)
+
+        /** GetMap of the slippy tiles [x0]..[x1] by [y0]..[y1] at zoom [z] as one [sizePx] square image (the coverage probe). */
+        fun rangeUrl(z: Int, x0: Int, y0: Int, x1: Int, y1: Int, sizePx: Int): String =
+            WmsTileUrl.build(baseUrl, layers, z, x0, y0, format, version, sizePx, styles, noDataTransparent, x1, y1)
     }
 }
 
@@ -195,6 +206,10 @@ object HistoricImagery {
 
 /** WMS GetMap URL of a slippy tile in EPSG:3857, shared by the national orthophoto proxy routes and [HistoricTileSource.Wms]. */
 object WmsTileUrl {
+    /**
+     * The URL of tile [x],[y] at zoom [z], or of the block of tiles up to [x1],[y1] (inclusive) when those are given, drawn at
+     * [sizePx] x [sizePx]. [transparent] adds `TRANSPARENT=TRUE` (needs a format with alpha: PNG).
+     */
     fun build(
         baseUrl: String,
         layers: String,
@@ -205,17 +220,21 @@ object WmsTileUrl {
         version: String = "1.3.0",
         sizePx: Int = 256,
         styles: String = "",
+        transparent: Boolean = false,
+        x1: Int = x,
+        y1: Int = y,
     ): String {
         val size = WebMercator.CIRCUMFERENCE_M / (1L shl z)
         val origin = WebMercator.CIRCUMFERENCE_M / 2
         val minX = -origin + x * size
-        val maxX = minX + size
+        val maxX = -origin + (x1 + 1) * size
         val maxY = origin - y * size
-        val minY = maxY - size
+        val minY = origin - (y1 + 1) * size
         fun f(v: Double) = String.format(Locale.ROOT, "%.3f", v)
         // 1.3.0 names the CRS parameter "CRS"; 1.1.1 and older "SRS". Both use x,y order for EPSG:3857.
         val crs = if (version == "1.3.0") "CRS" else "SRS"
         return "$baseUrl?SERVICE=WMS&VERSION=$version&REQUEST=GetMap&LAYERS=$layers&STYLES=$styles&$crs=EPSG:3857" +
-            "&BBOX=${f(minX)},${f(minY)},${f(maxX)},${f(maxY)}&WIDTH=$sizePx&HEIGHT=$sizePx&FORMAT=$format"
+            "&BBOX=${f(minX)},${f(minY)},${f(maxX)},${f(maxY)}&WIDTH=$sizePx&HEIGHT=$sizePx&FORMAT=$format" +
+            if (transparent) "&TRANSPARENT=TRUE" else ""
     }
 }

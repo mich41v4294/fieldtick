@@ -49,7 +49,8 @@ class MapProxy(
     },
     /** Client for the source tiles of reprojected maps; the app passes one with the per-host pacer always on. */
     private val reprojectUpstream: Call.Factory = upstream,
-    private val reprojectCodec: TileCodec = AndroidTileCodec,
+    /** Decodes and encodes the tiles the proxy itself reworks: warped historic maps and the collar cleaning of the archive years. */
+    private val tileCodec: TileCodec = AndroidTileCodec,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : Interceptor {
 
@@ -59,6 +60,8 @@ class MapProxy(
         data class OfmSprite(val upstreamId: String, val spriteId: String?, val suffix: String) : Route
         data class LidarTile(val provider: LidarProvider, val z: Int, val x: Int, val y: Int) : Route
         data class LayerTile(val provider: MapLayerProvider, val z: Int, val x: Int, val y: Int) : Route
+        /** A partial-coverage WMS tile (ČÚZK archive year): fetched from [url], its scan collars made transparent. */
+        data class CollarTile(val url: String) : Route
         data class ReprojectedTile(val id: String, val source: HistoricTileSource.ReprojectedWmts, val z: Int, val x: Int, val y: Int) : Route
         data class Upstream(val url: String) : Route
         data class NotFound(val why: String) : Route
@@ -67,7 +70,7 @@ class MapProxy(
     private class Cached(val value: String, val atMs: Long)
 
     private val lock = Any()
-    private val reprojected by lazy { ReprojectedTileService(reprojectUpstream, reprojectCodec) }
+    private val reprojected by lazy { ReprojectedTileService(reprojectUpstream, tileCodec) }
     private var tileTemplate: Cached? = null
     private val upstreamStyles = HashMap<String, Cached>()
 
@@ -92,6 +95,7 @@ class MapProxy(
             is Route.LidarTile -> proceedLidarTile(chain, req, r)
             is Route.LayerTile -> proceedLayerTile(chain, req, r)
             is Route.ReprojectedTile -> serveReprojected(req, r)
+            is Route.CollarTile -> maskTile(chain.proceed(req.rewrite(r.url))) { cleanCollarTile(tileCodec, it) }
             is Route.OfmSprite -> {
                 val spriteBase = StyleComposer.spriteBase(upstreamStyle(r.upstreamId), r.spriteId)
                     ?.takeIf { it.startsWith("$OFM_UPSTREAM/") }
@@ -174,12 +178,16 @@ class MapProxy(
      * border or the provider has known no-data colours; tiles wholly inside pass through untouched.
      * Errors, non-image answers (WMS ServiceException XML) and undecodable bodies are passed on as is.
      */
-    private fun maskLidarTile(upstream: Response, provider: LidarProvider, route: Route.LidarTile): Response {
+    private fun maskLidarTile(upstream: Response, provider: LidarProvider, route: Route.LidarTile): Response =
+        maskTile(upstream) { lidarProcessor.process(provider, route.z, route.x, route.y, it) }
+
+    /** Reworks an image answer with [process]; anything else (errors, XML, undecodable bodies) is passed on as is. */
+    private fun maskTile(upstream: Response, process: (ByteArray) -> LidarTileResult): Response {
         val type = upstream.header("Content-Type").orEmpty()
         if (upstream.code != 200 || !type.startsWith("image/")) return upstream
         val bytes = upstream.use { it.body?.bytes() } ?: return upstream
         val result = try {
-            lidarProcessor.process(provider, route.z, route.x, route.y, bytes)
+            process(bytes)
         } catch (_: RuntimeException) {
             LidarTileResult.PassThrough
         }
@@ -507,7 +515,8 @@ class MapProxy(
                         } ?: Route.NotFound("historic")
                     } else zxy(2, ".${epoch.source.extension}")?.let { (z, x, y) ->
                         if (z in epoch.source.minZoom..epoch.source.maxZoom && epoch.covers(WebMercator.tileBounds(z, x, y))) {
-                            Route.Upstream(epoch.source.tileUrl(z, x, y))
+                            val url = epoch.source.tileUrl(z, x, y)
+                            if ((epoch.source as? HistoricTileSource.Wms)?.noDataTransparent == true) Route.CollarTile(url) else Route.Upstream(url)
                         } else Route.NotFound("outside historic coverage")
                     } ?: Route.NotFound("historic")
                 }

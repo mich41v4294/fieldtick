@@ -22,6 +22,7 @@ import app.fieldtick.designsystem.FtSectionHeader
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTimeline
 import app.fieldtick.designsystem.FtTimelineStop
+import app.fieldtick.map.HistoricCoverage
 import app.fieldtick.map.HistoricEpoch
 import app.fieldtick.map.HistoricImagery
 import app.fieldtick.map.MapViewport
@@ -57,15 +58,19 @@ internal class HistoricControls(
     val showOnMap: Boolean get() = enabled && effective != null
 
     companion object {
-        /** Builds the controls from the persisted prefs and the camera's viewport (null before the first camera report). */
+        /**
+         * Builds the controls from the persisted prefs and the camera's viewport (null before the first camera report).
+         * [noData] are the epochs probed empty in the view ([HistoricCoverageRepository]): they are left out of the timeline.
+         */
         fun of(
             prefs: MapLayerPrefs,
             viewport: MapViewport?,
             onPrefs: ((MapLayerPrefs) -> MapLayerPrefs) -> Unit,
             onLive: (Float) -> Unit,
             opacity: Float = prefs.historicOpacity,
+            noData: Set<String> = emptySet(),
         ): HistoricControls {
-            val inView = HistoricImagery.availableFor(viewport?.bounds)
+            val inView = HistoricCoverage.withoutEmpty(HistoricImagery.availableFor(viewport?.bounds), noData)
             val available = HistoricImagery.atZoom(inView, viewport?.zoom)
             val held = inView - available.toSet()
             return HistoricControls(

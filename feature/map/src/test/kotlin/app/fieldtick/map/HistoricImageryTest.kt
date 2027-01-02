@@ -272,7 +272,11 @@ class HistoricImageryTest {
             val c = e.coverage.first().center
             val x = app.fieldtick.geo.WebMercator.tileX(c.lon, z)
             val y = app.fieldtick.geo.WebMercator.tileY(c.lat, z)
-            val expected = if (e.source.needsReprojection) MapProxy.Route.ReprojectedTile::class.java else MapProxy.Route.Upstream::class.java
+            val expected = when {
+                e.source.needsReprojection -> MapProxy.Route.ReprojectedTile::class.java
+                HistoricCoverage.isProbed(e) -> MapProxy.Route.CollarTile::class.java
+                else -> MapProxy.Route.Upstream::class.java
+            }
             val path = e.virtualPath
             assertThat(MapProxy.route("/$path/$z/$x/$y.${e.source.extension}")).isInstanceOf(expected)
         }

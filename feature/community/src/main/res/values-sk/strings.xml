@@ -28,6 +28,7 @@
     <string name="cm_filter_device">Prístroj</string>
     <string name="cm_device_any">Akýkoľvek</string>
     <string name="cm_filter_device_note">Zoznam miest pre mapu neobsahuje názvy prístrojov, filter preto platí len pre trasy.</string>
+    <string name="cm_only_active">Len stanice v prevádzke</string>
     <string name="cm_only_photos">Len miesta s fotkou</string>
     <string name="cm_heatmap_long">Tepelná mapa namiesto zhlukov</string>
     <string name="cm_filter_reset">Zrušiť filtre</string>

@@ -9,7 +9,7 @@
     <string name="privacy_online_footer">Online features ask only when you use them.</string>
     <string name="privacy_online_search">Online place search</string>
     <string name="privacy_online_search_summary">Sends the text you type in map search and the rough map centre to a public place-search service.</string>
-    <string name="privacy_layers">Žhavá místa and Safecast layers</string>
+    <string name="privacy_layers">Žhavá místa, Safecast and BfS layers</string>
     <string name="privacy_layers_summary">Switched on or off in Map › Layers. While on, the map asks their servers for data about the area you view.</string>
     <string name="privacy_group_lan">Find friends on the local network</string>
     <string name="privacy_group_lan_summary">Group mode may announce itself on your Wi-Fi so friends nearby can connect. Content is end-to-end encrypted.</string>

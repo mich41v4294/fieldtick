@@ -54,6 +54,9 @@ Community map data (read at run time, never bundled):
   as "Radiation data © Safecast contributors, CC0". CPM→µSv/h factors and device ids are facts
   taken from Safecast/safecastapi (cron/dump_measurements_ios.sql, MIT-licensed repository);
   reimplemented, no code copied. "Safecast" is a trademark of the Momoko Ito Foundation.
+- BfS ODL (www.imis.bfs.de): ambient dose rate of the German ODL probes, "© Bundesamt für Strahlenschutz (BfS),
+  Datenlizenz Deutschland – Namensnennung – Version 2.0" (https://www.govdata.de/dl-de/by-2-0), shown
+  read-only with a link to https://odlinfo.bfs.de. Not affiliated with or endorsed by the BfS.
 
 Bundled map data: simplified country border polygons for the LiDAR providers (CZ, SK, PL, DE, AT,
 HU, SI, CH, FR, ES, BE, NL, GB, IT) in the resource feature/map/src/main/resources/fieldtick/borders.bin,

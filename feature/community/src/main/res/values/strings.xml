@@ -28,6 +28,7 @@
     <string name="cm_filter_device">Device</string>
     <string name="cm_device_any">Any</string>
     <string name="cm_filter_device_note">The map list of places carries no device names, so this applies to routes only.</string>
+    <string name="cm_only_active">Only operating stations</string>
     <string name="cm_only_photos">Only places with photos</string>
     <string name="cm_heatmap_long">Heat map instead of clusters</string>
     <string name="cm_filter_reset">Reset filters</string>

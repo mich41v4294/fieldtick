@@ -61,6 +61,12 @@ object CommunityFormat {
     fun dateTime(ms: Long, locale: Locale = Locale.getDefault()): String =
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).withZone(ZONE).format(Instant.ofEpochMilli(ms))
 
+    /** "2 Jan 2027, 22:00 – 23:00" (start date and time, end time; Central European time). */
+    fun timeWindow(fromMs: Long, toMs: Long, locale: Locale = Locale.getDefault()): String {
+        val end = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(ZONE).format(Instant.ofEpochMilli(toMs))
+        return dateTime(fromMs, locale) + "\u00A0–\u00A0" + end
+    }
+
     /** 8 compass points, e.g. "NE" ("SV" in Czech and Slovak). */
     fun cardinal(deg: Double, locale: Locale = Locale.getDefault()): String {
         val names = if (locale.language == "cs" || locale.language == "sk") arrayOf("S", "SV", "V", "JV", "J", "JZ", "Z", "SZ") else arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")

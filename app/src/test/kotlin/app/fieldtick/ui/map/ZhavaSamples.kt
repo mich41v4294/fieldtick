@@ -32,6 +32,8 @@ import app.fieldtick.community.ui.SearchState
 import app.fieldtick.community.ui.Selection
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapPosition
+import app.fieldtick.bfs.BfsSourceInfo
+import app.fieldtick.bfs.data.BfsJson
 import app.fieldtick.safecast.SafecastSourceInfo
 import app.fieldtick.zhava.ZhavaSourceInfo
 import app.fieldtick.safecast.data.SafecastJson
@@ -220,6 +222,31 @@ object ZhavaSamples {
         status = DataStatus(fetchedAtMs = NOW - 20 * 60_000L, fromCache = false),
         allPoints = safecastPoints, points = safecastPoints, capabilities = FilterCapabilities.of(safecastPoints),
     )
+
+    /** Invented BfS probes (made-up ids and values) around the fictional area; the third is not operating and unvalidated. */
+    private val bfsStations = BfsJson.stations(
+        """{"features":[
+          {"geometry":{"type":"Point","coordinates":[13.93,49.72]},"properties":{"id":"DEZ9001","plz":"99001","name":"Testdorf","site_status":1,"height_above_sea":432,
+            "start_measure":"2026-12-10T08:00:00Z","end_measure":"2026-12-10T09:00:00Z","value":0.111,"value_cosmic":0.044,"value_terrestrial":0.067,"unit":"µSv/h","validated":1,"duration":"1h"}},
+          {"geometry":{"type":"Point","coordinates":[13.99,49.69]},"properties":{"id":"DEZ9002","plz":"99002","name":"Beispielstadt","site_status":1,"height_above_sea":310,
+            "start_measure":"2026-12-10T08:00:00Z","end_measure":"2026-12-10T09:00:00Z","value":0.21,"value_cosmic":0.05,"value_terrestrial":0.16,"unit":"µSv/h","validated":1,"duration":"1h"}},
+          {"geometry":{"type":"Point","coordinates":[13.96,49.74]},"properties":{"id":"DEZ9003","plz":"99003","name":"Musterberg","site_status":2,"height_above_sea":655,
+            "start_measure":"2026-12-10T08:00:00Z","end_measure":"2026-12-10T09:00:00Z","value":0.34,"value_cosmic":0.06,"value_terrestrial":0.28,"unit":"µSv/h","validated":2,"duration":"1h"}}
+        ]}""",
+    )
+
+    fun bfsLayer() = LayerState(
+        info = BfsSourceInfo.INFO, enabled = true,
+        status = DataStatus(fetchedAtMs = NOW - 20 * 60_000L, fromCache = false),
+        allPoints = bfsStations.map { it.point }, points = bfsStations.map { it.point },
+        capabilities = FilterCapabilities.of(bfsStations.map { it.point }),
+    )
+
+    /** A not operating, unvalidated probe open in the detail sheet. */
+    fun bfsPointSelected(): CommunityUiState {
+        val s = bfsStations.last()
+        return state(bfsLayer()).copy(selection = Selection.Point(BfsSourceInfo.ID, s.point, s.point.id, Remote.Ready(Loaded(s.detail, NOW, true, false))))
+    }
 
     /** Both sources on (Safecast below, Žhavá místa on top). */
     fun both() = state(zhavaLayer(), safecastLayer())

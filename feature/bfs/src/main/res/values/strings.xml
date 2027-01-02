@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BfS ODL source texts (feature:bfs). en / cs / sk kept in sync by key. -->
+<resources>
+    <string name="bfs_layer_desc">German ambient dose-rate probes, hourly (odlinfo.bfs.de, BfS), read-only</string>
+    <string name="bfs_legend_point">BfS probe (square; grey = not operating)</string>
+    <string name="bfs_filter_note">Probes load for the area in view once you zoom in (Germany only). Values are hourly averages.</string>
+    <string name="bfs_intro_title">German dose-rate probes on your map</string>
+    <string name="bfs_intro_body">The German Federal Office for Radiation Protection (BfS) runs about 1700 fixed probes that measure the gamma ambient dose rate around the clock. FieldTick shows the latest hourly value of each probe read-only and links to odlinfo.bfs.de.</string>
+    <string name="bfs_intro_rules">The value includes the natural cosmic part. Values come as published: a probe marked not operating or not yet validated can be wrong. The probes sit about 1\u00A0m above ground, so they are not comparable with a reading close to a rock.</string>
+    <string name="bfs_credit_note">© Bundesamt für Strahlenschutz (BfS), Datenlizenz Deutschland – Namensnennung – Version 2.0. Shown read-only from odlinfo.bfs.de; not affiliated with or endorsed by the BfS. Since July 2025 the BfS calculates the dose rate differently, which raises the values slightly, so older values are not directly comparable.</string>
+    <string name="bfs_point_kind">Probe</string>
+    <string name="bfs_fact_cosmic">Cosmic part</string>
+    <string name="bfs_fact_terrestrial">Terrestrial part</string>
+    <string name="bfs_fact_window">Measured</string>
+    <string name="bfs_flag_operating">Operating</string>
+    <string name="bfs_flag_not_operating">Not operating</string>
+    <string name="bfs_flag_validated">Validated</string>
+    <string name="bfs_flag_unvalidated">Not yet validated</string>
+</resources>

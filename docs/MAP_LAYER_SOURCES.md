@@ -88,6 +88,30 @@ The capabilities list EPSG:4326/5514 only, but both services answer EPSG:3857 Ge
 Web Mercator bbox as the other WMS sources. Tiles are requested from z7 (over-zoomed past z17) and only inside the Czech box; they are not
 part of offline regions or packs. There is no tap-to-identify (the bespoke geology card is the only such pattern).
 
+## BfS ODL dose-rate probes (community layer)
+
+Researched **2027-01-02**. A community source like Žhavá místa and Safecast (`feature/bfs`, registered in `CommunitySources`), off by
+default, read-only, points only (no history, routes or search).
+
+| Item | Value |
+|---|---|
+| Endpoint | WFS 2.0 `https://www.imis.bfs.de/ogc/opendata/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=opendata:odlinfo_odl_1h_latest&outputFormat=application/json&srsName=EPSG:4326&bbox=S,W,N,E,urn:ogc:def:crs:EPSG::4326` (about 1,700 probes, one GeoJSON feature each) |
+| bbox | **Latitude first** (`south,west,north,east`) with the `urn:ogc:def:crs:EPSG::4326` suffix; checked live (a box around Waldsassen returned the three probes inside it). GeoJSON coordinates in the answer are `[lon, lat]`. |
+| Properties used | `id` ("DEZ3181"; the digits are the record id), `name`, `plz`, `site_status` (1 = in operation), `height_above_sea`, `start_measure`/`end_measure` (UTC), `value`, `value_cosmic`, `value_terrestrial`, `unit` (µSv/h), `validated` (1 validated, 2 not yet), `duration` |
+| Use in FieldTick | Only while the layer is on and the map has settled, zoom 7 and closer, one request per quantised grid box (web-mercator tiles at z5-8, `RequestGate` 1 in flight, 2 s apart, back-off on errors), cached one hour because the values are hourly, never polled in the background. A tap is answered from the loaded feature, no request. |
+| Display | Marker colour from the app's own dose palette; probes with `site_status` other than 1 grey; `validated` = 2 flagged "Not yet validated". Footer notes that the BfS changed the dose-rate calculation on 2025-07-01 (slightly higher values). |
+
+**Licence (confirmed at policy level, 2027-01-02).** The BfS geoportal terms of use (<https://www.imis.bfs.de/geoportal/resources/sitepolicy.html>)
+state that the BfS publishes its geodata under the "Datenlizenz Deutschland - Namensnennung - Version 2.0" and name the
+"Verordnung zur Festlegung der Nutzungsbestimmungen für die Bereitstellung von Geodaten des Bundes" (GeoNutzV): "Sämtliche im
+Geoportal verfügbaren Daten des BfS werden dementsprechend unter freien Datenlizenzen veröffentlicht." The ODL data-interface page
+(<https://odlinfo.bfs.de/ODL/DE/service/datenschnittstelle/datenschnittstelle_node.html>) points to those terms, states no rate limit,
+and announces the calculation change ("Zum 01.07.2025 haben wir die Methode zur Berechnung der ODL-Werte geändert"). The per-dataset
+metadata record of `odlinfo_odl_1h_latest` was not opened, and the WFS GetCapabilities carries `AccessConstraints: NONE`, `Fees: NONE` and
+no licence text, so the confirmation rests on the site-wide policy; check the dataset's own metadata before a release. Credit shown
+in the map attribution bar and the detail sheet: "© Bundesamt für Strahlenschutz (BfS), Datenlizenz Deutschland – Namensnennung – Version 2.0",
+linked to <https://odlinfo.bfs.de>. Licence text: <https://www.govdata.de/dl-de/by-2-0>. No BfS logo is used.
+
 ## Offline style behavior
 
 `MapProxy.styleUrl` accepts a `MapLayerSelection`. Offline region definitions add `offline=1`; style

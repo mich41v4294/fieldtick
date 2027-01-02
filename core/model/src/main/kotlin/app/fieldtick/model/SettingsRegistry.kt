@@ -99,6 +99,9 @@ object SettingsRegistry {
         const val MAP_GEOLOGY_OPACITY = 0.6f
         /** Map tab: the Czech protected-areas overlay (AOPK ČR: protected areas and Natura 2000); off until switched on. */
         const val MAP_SHOW_PROTECTED_AREAS = false
+        /** Map tab: the ČÚZK cadastral parcels overlay and the ZABAGED contour lines overlay (Czechia only); off until switched on. */
+        const val MAP_SHOW_CADASTRE = false
+        const val MAP_SHOW_CONTOURS = false
         /** Map tab: the row of quick switches under the top bar. */
         const val MAP_QUICK_CHIPS = true
         /** Map tab: the pinned quick switches, comma-separated layer ids (at most four; empty = none pinned). */
@@ -330,6 +333,8 @@ object SettingsRegistry {
         ui("mapShowGeology", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_GEOLOGY, emptyList(), "settings_title"),
         ui("mapGeologyOpacity", SettingType.FLOAT, UiDefaults.MAP_GEOLOGY_OPACITY, emptyList(), "settings_title"),
         ui("mapShowProtectedAreas", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_PROTECTED_AREAS, emptyList(), "settings_title"),
+        ui("mapShowCadastre", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_CADASTRE, emptyList(), "settings_title"),
+        ui("mapShowContours", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_CONTOURS, emptyList(), "settings_title"),
         ui("mapQuickChips", SettingType.BOOLEAN, UiDefaults.MAP_QUICK_CHIPS, emptyList(), "settings_title"),
         ui("mapPinnedLayers", SettingType.STRING, UiDefaults.MAP_PINNED_LAYERS, emptyList(), "settings_title"),
         ui("mapSections", SettingType.STRING, UiDefaults.MAP_SECTIONS, emptyList(), "settings_title"),

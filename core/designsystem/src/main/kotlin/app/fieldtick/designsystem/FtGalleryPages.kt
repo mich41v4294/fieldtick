@@ -104,8 +104,8 @@ internal fun GalleryMapStyles() {
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             FtStyleCard("Field", "Topo · 3 layers", Icons.Rounded.Explore, listOf(Icons.Rounded.Route, Icons.Rounded.Place), false, "Selected", {}, Modifier.weight(1f).fillMaxHeight())
             FtStyleCard(
-                "Prospecting", "Topo · 7 layers", Icons.Rounded.Search,
-                List(7) { listOf(Icons.Rounded.Route, Icons.Rounded.Place, Icons.Rounded.Terrain)[it % 3] }, true, "Selected", {}, Modifier.weight(1f).fillMaxHeight(), badge = "+3 changes",
+                "Prospecting", "Topo · 4 layers", Icons.Rounded.Search,
+                List(4) { listOf(Icons.Rounded.Route, Icons.Rounded.Place, Icons.Rounded.Terrain)[it % 3] }, true, "Selected", {}, Modifier.weight(1f).fillMaxHeight(), badge = "+3 changes",
             )
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {

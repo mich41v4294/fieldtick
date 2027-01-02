@@ -60,7 +60,7 @@ not part of a style either.
 | Style | Background | Layers |
 |---|---|---|
 | Field | Topo | track, finds, survey heat |
-| Prospecting | Topo | geology, LiDAR, relief, track, finds, survey heat |
+| Prospecting | Topo | LiDAR, track, finds, survey heat (no geology or relief by default) |
 | History | Historic | track, finds |
 | Terrain | Satellite | LiDAR, relief, 3D, contours |
 | Radiation | Topo | Žhavá místa, Safecast, BfS, history heat, finds, relief |

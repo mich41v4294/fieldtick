@@ -190,7 +190,7 @@ class MapLayersSheetPagesTest {
     @Test fun `style cards are named with their background, layer count and selected state`() {
         show(layersOpen = true)
         compose.onNodeWithContentDescription("Field, Topo background, 3 layers").assertIsSelected()
-        compose.onNodeWithContentDescription("Prospecting, Topo background, 6 layers").assertIsNotSelected()
+        compose.onNodeWithContentDescription("Prospecting, Topo background, 4 layers").assertIsNotSelected()
     }
 
     @Test fun `at the limit of own styles Save current is still offered and can only overwrite`() {
